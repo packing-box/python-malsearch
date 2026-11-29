@@ -76,3 +76,11 @@ class TestHybridAnalysis(TestCase):
         get.assert_called_once_with("https://hybrid-analysis.com/api/v2/feed/latest", params=None,
                                     headers={'api-key': API_KEY})
         self.assertEqual(hashes, [r['sha256'] for r in reports])
+        # file formats, from the libmagic description or the tags
+        reports[0].update(type="PE32 executable (GUI) Intel 80386, for MS Windows", type_short=["peexe"])
+        reports[1].update(type="ELF 64-bit LSB executable, x86-64", type_short=["elf", "64bits"])
+        reports[2].update(type_short=["pedll"])
+        r = _response(json.dumps({'count': 3, 'status': "ok", 'data': reports}).encode())
+        with mock.patch("requests.get", return_value=r):
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe"])),
+                             [reports[0]['sha256'], reports[2]['sha256']])

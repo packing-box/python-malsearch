@@ -42,6 +42,9 @@ class TestMain(TestCase):
         self.assertEqual(kwargs['select'], ["malwarebazaar"])
         self.assertEqual(kwargs['output_dir'], self.out)
         self.assertEqual(kwargs['config'].path, self.conf)
+        self.assertTrue(kwargs['check_hash'])
+        download, _, _ = self._main(HASHES[0], "--no-check-hash")
+        self.assertFalse(download.call_args.kwargs['check_hash'])
 
     def test_hash_file_and_feed(self):
         p = os.path.join(self.tmp, "hashes.txt")
@@ -50,12 +53,29 @@ class TestMain(TestCase):
         download, feed, _ = self._main("-f", p, "-m")
         feed.assert_called_once()
         self.assertEqual(download.call_args.args, (HASHES[0], HASHES[1]))
+        self.assertIsNone(feed.call_args.kwargs['formats'])
+        download, feed, _ = self._main("-m", "--format", "PE", "elf")
+        self.assertEqual(feed.call_args.kwargs['formats'], ["pe", "elf"])
+        self.assertIsNone(feed.call_args.kwargs['n'])
+        download, feed, _ = self._main("-m", "-n", "10")
+        self.assertEqual(feed.call_args.kwargs['n'], 10)
+        # only for feeds
+        with self.assertLogs("malsearch", "WARNING") as logs:
+            self._main(HASHES[0], "--format", "pe", "--number", "5")
+        self.assertIn("WARNING:malsearch:--format only applies to malware feeds (-m)", logs.output)
+        self.assertIn("WARNING:malsearch:-n/--number only applies to malware feeds (-m)", logs.output)
 
     def test_nothing_to_download(self):
         with self.assertLogs("malsearch", "WARNING") as logs:
             download, _, _ = self._main()
         download.assert_not_called()
         self.assertEqual(logs.output, ["WARNING:malsearch:nothing to download"])
+
+    def test_invalid_arguments_number(self):
+        for n in ["0", "-3", "x"]:
+            with mock.patch("sys.argv", ["malsearch", "-m", "-n", n]), mock.patch("sys.stderr"), \
+                 self.assertRaises(SystemExit):
+                main()
 
     def test_invalid_arguments(self):
         for args in [["bad-hash"], ["-c", os.path.join(self.tmp, "does-not-exist")], ["-f", "does-not-exist"]]:

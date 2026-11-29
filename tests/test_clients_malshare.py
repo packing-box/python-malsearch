@@ -70,3 +70,22 @@ class TestMalShare(TestCase):
             feed = list(get_samples_feed(config=self.conf))
         get.assert_called_once_with(URL, params={'action': "getlist", 'api_key': API_KEY}, headers=None)
         self.assertEqual(feed, [s['sha256'].lower() for s in samples])
+
+    def test_feed_formats(self):
+        # one "type" query per file type of the formats, answering hashes or objects with the hashes
+        h = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(4)]
+        gets = [_response(json.dumps([h[0].upper(), "bad", 123]).encode()),
+                _response(json.dumps([{'md5': "0" * 32, 'sha256': h[1]}, {'md5': "1" * 32}]).encode()),
+                _response(b"no sample", 404, "Not Found"),
+                _response(json.dumps({'error': "unexpected"}).encode())]
+        with mock.patch("requests.get", side_effect=gets) as get, self.assertLogs("malsearch", "DEBUG") as logs:
+            feed = list(get_samples_feed(config=self.conf, formats=["pe", "elf", "archive"]))
+        self.assertEqual([c.kwargs['params']['type'] for c in get.call_args_list], ["PE32", "PE32+", "ELF", "Zip"])
+        self.assertTrue(all(c.kwargs['params']['action'] == "type" for c in get.call_args_list))
+        self.assertEqual(feed, h[:2])
+        self.assertIn("no sample for file type 'ELF'", "\n".join(logs.output))
+        # formats that MalShare cannot filter on
+        with mock.patch("requests.get") as get, self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["apk"])), [])
+        get.assert_not_called()
+        self.assertIn("WARNING:malsearch:malshare skipped (its feed cannot be filtered on apk)", logs.output)

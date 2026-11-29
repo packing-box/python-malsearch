@@ -9,7 +9,7 @@ Unlike the command line, the Python API does not create the output directory, so
 ### `download_samples`
 
 ```python
-download_samples(*hashes, max_workers=3 * cpu_count(), config=None, **kwargs)
+download_samples(*hashes, max_workers=3 * cpu_count(), check_hash=True, config=None, **kwargs)
 ```
 
 Downloads the given samples in parallel, trying the configured clients in turn for each hash.
@@ -27,7 +27,7 @@ download_samples("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99b
 ### `download_sample`
 
 ```python
-download_sample(hash, config=None, **kwargs)
+download_sample(hash, config=None, check_hash=True, **kwargs)
 ```
 
 Downloads a single sample. It returns the client that found the sample, whose `content` attribute holds the sample, or `None` if no client found it (or if the sample already exists in the output directory).
@@ -43,16 +43,28 @@ if (client := download_sample("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab
 ### `get_samples_feed`
 
 ```python
-get_samples_feed(config=None, **kwargs)
+get_samples_feed(config=None, formats=None, n=None, **kwargs)
 ```
 
-Yields the hashes from the feeds of the configured clients that have one.
+Yields the hashes from the feeds of the configured clients that have one, in the order of the clients, each hash only once (the same sample is often published by several feeds).
 
 ```python
 from malsearch import download_samples, get_samples_feed
 
 hashes = list(get_samples_feed(config="~/.malsearch.conf", skip=["malwarefeed"]))
 download_samples(*hashes, config="~/.malsearch.conf", output_dir="samples")
+```
+
+With `formats`, it only yields the hashes of the samples of the given [file formats](#file-formats):
+
+```python
+hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe", "elf"]))
+```
+
+With `n`, it stops after `n` hashes, so as to propose a list of candidates rather than every hash of the feeds; the next clients are then not queried. The services only publish recent samples (e.g. the past hour for Malware Bazaar, the past 24 hours for MalShare), hence it may yield fewer hashes:
+
+```python
+hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe"], n=10))
 ```
 
 ### Arguments
@@ -65,7 +77,10 @@ download_samples(*hashes, config="~/.malsearch.conf", output_dir="samples")
 | `skip` | list of the names of the clients not to use |
 | `unpacked` | also download the unpacked files of a packed sample ([VirusTotal](clients/virustotal.md), [UnpacMe](clients/unpacme.md)) |
 | `overwrite` | download a sample even if it already exists in the output directory (default: `False`) |
+| `check_hash` | check that the downloaded content matches the requested hash before saving it; a client that serves another content is skipped, with a warning, and the next one is tried (default: `True`) |
 | `max_workers` | number of parallel downloads, for `download_samples` only (default: 3 times the number of CPUs) |
+| `formats` | list of [file formats](#file-formats) to keep from the feeds, for `get_samples_feed` only (default: all) |
+| `n` | maximum number of distinct hashes to take from the feeds, after the `formats` filter, for `get_samples_feed` only (default: all) |
 
 The other keyword arguments are passed to the clients (see below).
 
@@ -88,7 +103,8 @@ client.get_file_by_hash("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04d
 | `output_dir` | output directory (default: `./`) |
 | `unpacked` | also download the unpacked files ([VirusTotal](clients/virustotal.md), [UnpacMe](clients/unpacme.md)) |
 | `error` | log decoding, extraction and saving failures as errors instead of debug messages (default: `False`) |
-| `postcheck` | warn if the saved content does not match the hash (default: `True`) |
+| `formats` | list of [file formats](#file-formats) that `get_malware_feed` keeps (default: all) |
+| `check_hash` | check that the downloaded content matches the hash before saving it, and raise `HashMismatchError` if it does not (default: `True`); unpacked files are checked against their own hashes. `postcheck`, its former name, is still accepted |
 
 ### Methods and attributes
 
@@ -106,6 +122,7 @@ client.get_file_by_hash("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04d
 
 - `ValueError` if the service does not support this hash type;
 - `HashNotFoundError` if the service does not know the sample;
+- `HashMismatchError` if the downloaded content does not match the hash (nothing is saved then), unless `check_hash=False`;
 - `ServiceUnavailable` if the service cannot be reached, answers with a server error, has no API key, or is disabled (rate limit or rejected key).
 
 ```python
@@ -144,3 +161,38 @@ from requests_cache import install_cache
 install_cache("malsearch", use_cache_dir=True, expire_after=86400, allowable_codes=[404],
               allowable_methods=["GET", "POST"], ignored_parameters=["api_key", "apikey"])
 ```
+
+## File formats
+
+`formats` takes a list of the following normalized file formats, which MalSearch maps to the way each service names them (file types, extensions, MIME types or libmagic descriptions):
+
+| Format | Samples |
+|:--|:--|
+| `pe` | Windows executables and libraries (EXE, DLL, SYS, SCR, ...) |
+| `elf` | Linux and Unix executables and shared libraries |
+| `macho` | macOS executables and libraries |
+| `apk` | Android packages |
+| `dex` | Dalvik executables |
+| `jar` | Java archives and classes |
+| `msi` | Windows Installer packages |
+| `pdf` | PDF documents |
+| `office` | Office documents (DOC, DOCX, XLS, XLSX, PPT, PPTX, RTF, OneNote) |
+| `script` | scripts (JavaScript, VBScript, PowerShell, batch, shell, HTA, Python, ...) |
+| `archive` | archives and disk images (ZIP, RAR, 7z, GZIP, TAR, CAB, ISO, ...) |
+| `html` | HTML pages |
+| `lnk` | Windows shortcuts |
+
+A feed can be filtered in two ways:
+
+- **by the service**, which then only returns samples of the requested file types, without downloading them. Each format is mapped to the file types of the service's API, with one request per file type:
+
+    | Service | Query | File types per format |
+    |:--|:--|:--|
+    | [Malware Bazaar](clients/malwarebazaar.md) | `get_file_type` (latest samples, 100 per file type by default, `n` if set, at most 1000) | `pe`: `exe`, `dll`; `elf`: `elf`; `macho`: `macho`; `apk`: `apk`; `dex`: `dex`; `jar`: `jar`; `msi`: `msi`; `pdf`: `pdf`; `office`: `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `rtf`, `one`; `script`: `js`, `vbs`, `ps1`, `bat`, `sh`, `hta`; `archive`: `zip`, `rar`, `7z`, `gz`, `iso`, `lzh`; `html`: `html`; `lnk`: `lnk` |
+    | [MalShare](clients/malshare.md) | `type` (past 24 hours) | `pe`: `PE32`, `PE32+`; `elf`: `ELF`; `pdf`: `PDF`; `archive`: `Zip`; `html`: `HTML` |
+
+    Malware Bazaar's results of all the file types are merged, from the most recent sample.
+
+- **by MalSearch**, from the file type that the feeds of [Hybrid Analysis](clients/hybridanalysis.md), [Maldatabase](clients/maldatabase.md) and [URLhaus](clients/urlhaus.md) give for each sample. The entries whose file format is unknown are left out, with a warning.
+
+When `formats` is set, `get_samples_feed` skips the clients that can filter on none of the requested formats (e.g. MalShare for `apk`), with a warning, and without querying them.

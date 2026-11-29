@@ -100,6 +100,22 @@ class TestUnpacMe(TestCase):
         with open(os.path.join(self.tmp, HASH), 'rb') as f:
             self.assertEqual(f.read(), DATA)
     
+    def test_download_unpacked_mismatch(self):
+        # an unpacked file that does not match its hash is not saved, but the sample still is
+        child = hashlib.sha256(b"unpacked").hexdigest()
+        gets = [_json({'search_terms': [{'term': "sha256"}]}),
+                _json({'results': [{'hashes': {'sha256': HASH}}, {'hashes': {'sha256': child}}]}),
+                _json({'download_url': LINK}), _response(_zip((child, b"other"))),
+                _json({'download_url': LINK}), _response(_zip((HASH, DATA)))]
+        search = _json({'results': [{'analysis': [{'id': "abc", 'submission_sha256': HASH}]}]})
+        with mock.patch("requests.post", side_effect=[search, _json({'token': "t1"}), _json({'token': "t2"})]), \
+             mock.patch("requests.get", side_effect=gets), self.assertLogs("malsearch", "WARNING") as logs:
+            UnpacMe(api_key=API_KEY, output_dir=self.tmp, unpacked=True).get_file_by_hash(HASH)
+        self.assertIn(f"does not match {child}", logs.output[0])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, child)))
+        with open(os.path.join(self.tmp, HASH), 'rb') as f:
+            self.assertEqual(f.read(), DATA)
+    
     def test_download_unpacked_failure(self):
         # no search term for hashes: no unpacked file but the sample is still downloaded
         gets = [_json({'search_terms': [{'term': "imphash"}]}), _json({'download_url': LINK}),

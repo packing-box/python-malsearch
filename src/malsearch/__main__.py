@@ -36,16 +36,25 @@ def _setup(parser):
 
 def main():
     from os import makedirs
-    from .__init__ import _valid_conf, _valid_hash, _valid_hash_file, download_samples, get_samples_feed
+    from .__init__ import _valid_conf, _valid_hash, _valid_hash_file, _valid_number, \
+                           download_samples, get_samples_feed
+    from .clients.__common__ import _FORMATS
     parser = _parser("MalSearch", "This tool is aimed to search for malware samples across some public databases",
                      ["2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9",
                       "094fd325049b8a9cf6d3e5ef2a6d4cc6a567d7d49c35f8bb8dd9e3c6acf3d78d --select malwarebazaar",
-                      "-f hashes.txt -o samples --disable-cache"])
+                      "-f hashes.txt -o samples --disable-cache",
+                      "-m --format pe elf --select malwarebazaar urlhaus",
+                      "-m -n 10 -o samples"])
     parser.add_argument("sample_hash", type=_valid_hash, nargs="*", help="input hash")
     parser.add_argument("-f", "--from-file", type=_valid_hash_file,
                         help="get hashes from the target file (newline-separated list)")
     parser.add_argument("-m", "--from-malware-feed", action="store_true",
                         help="get hashes from malware feeds (default: False)")
+    parser.add_argument("--format", dest="formats", nargs="+", type=str.lower, choices=list(_FORMATS),
+                        metavar="FORMAT", help="only keep the feed entries of the given file formats ({})"
+                                               .format(", ".join(_FORMATS)))
+    parser.add_argument("-n", "--number", dest="n", type=_valid_number, metavar="N",
+                        help="only take the first N distinct hashes from the malware feeds (default: all)")
     opt = parser.add_argument_group("optional arguments")
     opt.add_argument("-c", "--config", default="~/.malsearch.conf", type=_valid_conf,
                      help="INI configuration file (default: ~/.malsearch.conf)")
@@ -58,12 +67,19 @@ def main():
     opt.add_argument("-u", "--unpacked", action="store_true",
                      help="if available and target sample is packed, download unpacked version too")
     opt.add_argument("--disable-cache", action="store_true", help="disable requests cache")
+    opt.add_argument("--no-check-hash", dest="check_hash", action="store_false",
+                     help="do not check that downloaded samples match their hashes (default: check)")
     extra = parser.add_argument_group("extra arguments")
     extra.add_argument("-h", "--help", action="help", help="show this help message and exit")
     extra.add_argument("-v", "--verbose", action="store_true", help="display debug information (default: False)")
     args = _setup(parser)
     if args.from_file is not None:
         args.sample_hash.extend(args.from_file)
+    if not args.from_malware_feed:
+        import logging
+        for opt, value in [("--format", args.formats), ("-n/--number", args.n)]:
+            if value:
+                logging.getLogger("malsearch").warning(f"{opt} only applies to malware feeds (-m)")
     if args.from_malware_feed:
         for h in get_samples_feed(**vars(args)) or []:
             args.sample_hash.append(_valid_hash(h.strip()))
@@ -77,3 +93,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

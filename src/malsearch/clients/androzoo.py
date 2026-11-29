@@ -18,3 +18,4 @@ class AndroZoo(API):
     def get_file_by_hash(self, hash):
         with AndroZoo._slots:
             self._get("download", params={'sha256': hash})._save()
+

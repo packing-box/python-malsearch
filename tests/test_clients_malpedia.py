@@ -57,13 +57,15 @@ class TestMalpedia(TestCase):
                 self.assertEqual(f.read(), DATA)
 
     def test_sample_not_in_archive(self):
-        # the archive is saved as is, with a warning, if no file matches the hash
+        # nothing is saved if no file matches the hash
         h = HASHES['sha256']
         archive = _zip(("other", b"MZ other"))
-        with mock.patch("requests.get", return_value=_response(archive)), \
-             self.assertLogs("malsearch", "WARNING") as logs:
-            Malpedia(api_key=API_KEY, output_dir=self.tmp).get_file_by_hash(h)
-        self.assertTrue(any("mismatch" in l for l in logs.output))
+        with mock.patch("requests.get", return_value=_response(archive)):
+            self.assertRaises(HashMismatchError, Malpedia(api_key=API_KEY, output_dir=self.tmp).get_file_by_hash, h)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, h)))
+        # unless the hash check is disabled: the archive is then saved as is
+        with mock.patch("requests.get", return_value=_response(archive)):
+            Malpedia(api_key=API_KEY, output_dir=self.tmp, check_hash=False).get_file_by_hash(h)
         with open(os.path.join(self.tmp, h), 'rb') as f:
             self.assertEqual(f.read(), archive)
 

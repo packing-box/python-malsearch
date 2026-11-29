@@ -49,4 +49,4 @@ The output directory must exist. See the [Python API](../api.md) for the other o
 
 - Only Windows PE files are available, and the dataset is not updated.
 - The samples are stored zlib-compressed and *disarmed*: their `FileHeader.Machine` and `OptionalHeader.Subsystem` fields are set to zero so that they cannot run. MalSearch decompresses them and restores both fields by trying the possible values until the file matches the hash again.
-- If the fields cannot be restored, the sample is still saved (disarmed) for static analysis, with a warning.
+- If the fields cannot be restored, the sample does not match its hash, hence it is not saved and the next client is tried. With `check_hash=False` (or `--no-check-hash`), it is saved disarmed for static analysis, with a warning.

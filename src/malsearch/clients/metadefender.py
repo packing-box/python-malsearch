@@ -16,9 +16,8 @@ class MetaDefender(API):
     def get_malware_feed(self):
         # infected hashes of the last 30 days (requires a license with feed access)
         self._get("feed/infected/latest")
-        for h in getattr(self, "json", {}).get('hashes') or []:
-            if isinstance(h, dict) and h.get('sha256'):
-                yield h['sha256'].lower()
+        yield from self._filter_feed((h['sha256'].lower(), ) for h in getattr(self, "json", {}).get('hashes') or []
+                                     if isinstance(h, dict) and h.get('sha256'))
 
     @hashtype("md5", "sha1", "sha256")
     def get_file_by_hash(self, hash):
@@ -41,3 +40,4 @@ class MetaDefender(API):
         # MetaDefender Cloud does not store the files of an archive separately, hence the downloaded file may be an
         #  archive that contains the sample
         self._extract(b"infected")._save()
+

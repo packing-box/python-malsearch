@@ -84,5 +84,11 @@ class TestURLhaus(TestCase):
         get.assert_called_once_with("https://urlhaus-api.abuse.ch/v1/payloads/recent/limit/1000/", params=None,
                                     headers={'Auth-Key': API_KEY})
         self.assertEqual(hashes, [p['sha256_hash'] for p in payloads])
+        # file formats ("unknown" when URLhaus cannot tell)
+        payloads = [dict(p, file_type=t) for p, t in zip(payloads, ["exe", "zip", "unknown"])]
+        r = _response(json.dumps({'query_status': "ok", 'payloads': payloads}).encode())
+        with mock.patch("requests.get", return_value=r), self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["archive"])), [payloads[1]['sha256_hash']])
+        self.assertIn("left out 1 feed entries without file format", logs.output[0])
         with mock.patch("requests.get", return_value=_response(b'{"query_status": "no_results"}')):
             self.assertEqual(list(get_samples_feed(config=self.conf)), [])

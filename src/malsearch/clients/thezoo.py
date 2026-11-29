@@ -144,7 +144,7 @@ class TheZoo(API):
         return archives
 
     def get_malware_feed(self):
-        yield from {h for h in self._index() if len(h) == 64}
+        yield from self._filter_feed((h, ) for h in {h for h in self._index() if len(h) == 64})
 
     @hashtype(*_HASHES)
     def get_file_by_hash(self, hash):
@@ -161,3 +161,4 @@ class TheZoo(API):
                 return
         # the archive changed since it was indexed
         raise HashNotFoundError(hash, self.__class__.__name__)
+

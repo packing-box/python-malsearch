@@ -7,7 +7,7 @@ For each hash, MalSearch:
 1. skips the hash if a file with this name already exists in the output directory;
 2. tries the configured clients **in the order of the `API keys` section** of the [configuration file](configuration.md), leaving out the clients that are skipped, disabled or cannot download (e.g. [Maldatabase](clients/maldatabase.md));
 3. skips the clients that do not support the hash type (e.g. an MD5 hash is not sent to a SHA256-only service);
-4. stops at the first client that returns the sample, and saves it under its hash.
+4. stops at the first client that returns the sample, and saves it under its hash; a client whose content does not match the hash does not count (see below).
 
 If no client returns the sample, MalSearch logs a warning. Several hashes are downloaded in parallel (3 threads per CPU by default).
 
@@ -15,7 +15,15 @@ If no client returns the sample, MalSearch logs a warning. Several hashes are do
 
 - Many services serve samples in archives, often protected by the password `infected`. MalSearch extracts the file that matches the requested hash, and keeps the downloaded file as is when it already matches (e.g. an APK, which is a ZIP itself).
 - The file is created with permissions `600`, readable and writable by its owner only and never executable, including when it overwrites an existing file.
-- MalSearch then checks that the saved content matches the hash, and warns if it does not.
+- Before writing the file, MalSearch checks that the content matches the requested hash. If it does not, nothing is saved, a warning is logged and the next client is tried. Unpacked files (`--unpacked`) are checked against their own hashes, and a mismatching one does not prevent downloading the sample. Disable this check with `check_hash=False` (Python) or `--no-check-hash` (command line).
+
+## Filtering feeds by file format
+
+With `--format` (or `formats` in Python), MalSearch keeps the feed entries whose file format is among the given ones. Each service names file formats in its own way (`exe`, `application/x-dosexec`, `PE32 executable (GUI) Intel 80386`, ...), hence MalSearch uses normalized [file formats](api.md#file-formats) such as `pe`. When the service can filter its samples by file type (Malware Bazaar, MalShare), each format is mapped to the file types of its API, which are queried in turn. Otherwise, MalSearch maps the file type that the feed gives for each sample to a format. The services that can do neither for the requested formats are skipped, and the entries without file format are left out, as their format cannot be known without downloading them.
+
+## Taking a number of hashes from the feeds
+
+The feeds are read in the order of the `API keys` section of the [configuration file](configuration.md), and a hash published by several feeds is only taken once. With `-n` (or `n` in Python), MalSearch stops after this number of hashes, counted after the `--format` filter, and does not query the next feeds. The feeds have fixed time windows (e.g. the past hour for Malware Bazaar), so `-n` caps the number of hashes but cannot get more than the feeds publish.
 
 ## Rate limits and disabled clients
 

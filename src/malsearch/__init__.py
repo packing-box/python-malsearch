@@ -4,7 +4,7 @@ from os import cpu_count
 
 from .clients import *
 from .clients import __all__ as _clients
-from .clients.__common__ import _valid_hash
+from .clients.__common__ import _valid_format, _valid_hash, HashMismatchError
 
 
 __all__ = ["download_sample", "download_samples", "get_samples_feed"] + _clients
@@ -79,6 +79,16 @@ def _valid_conf(path):
     return conf
 
 
+def _valid_number(n):
+    """ Check that the given number of hashes is a positive integer. """
+    try:
+        if (n := int(n)) >= 1:
+            return n
+    except (TypeError, ValueError):
+        pass
+    raise ValueError("number of hashes must be a positive integer")
+
+
 def _valid_hash_file(path):
     from os.path import exists, expanduser
     path = expanduser(path)
@@ -92,8 +102,15 @@ def _valid_hash_file(path):
 
 
 @_check_conf("get_file_by_hash")
-def download_sample(hash, config=None, **kwargs):
-    """ Function to download a single sample """
+def download_sample(hash, config=None, check_hash=True, **kwargs):
+    """ Function to download a single sample.
+    
+    :param hash:       hash of the sample (MD5, SHA1, SHA224, SHA256, SHA384 or SHA512)
+    :param config:     path to the configuration file, or ConfigParser instance
+    :param check_hash: check that the downloaded content matches the input hash before saving it ; if it does not, the
+                        content is discarded and the next client is tried (default: True)
+    :return:           the client that found the sample, or None
+    """
     from os.path import exists, join
     p = join(kwargs.get('output_dir', "."), hash)
     if exists(p) and not kwargs.get('overwrite'):
@@ -108,6 +125,8 @@ def download_sample(hash, config=None, **kwargs):
                 return client
         except AttributeError:
             continue  # not a client for downloading samples (e.g. Maldatabase)
+        except HashMismatchError as e:
+            logger.warning(e)
         except (HashNotFoundError, ServiceUnavailable, ValueError) as e:
             logger.debug(e)
         except Exception as e:
@@ -115,8 +134,9 @@ def download_sample(hash, config=None, **kwargs):
     logger.warning(f"could not find {hash}")
 
 
-def download_samples(*hashes, max_workers=_MAX_WORKERS, **kwargs):
-    """ Threaded function to download samples from hashes in parallel. """
+def download_samples(*hashes, max_workers=_MAX_WORKERS, check_hash=True, **kwargs):
+    """ Threaded function to download samples from hashes in parallel (see download_sample for check_hash). """
+    kwargs['check_hash'] = check_hash
     from concurrent.futures import as_completed, ThreadPoolExecutor as Pool
     from threading import Lock
     try:
@@ -139,14 +159,36 @@ def download_samples(*hashes, max_workers=_MAX_WORKERS, **kwargs):
 
 
 @_check_conf("get_malware_feed")
-def get_samples_feed(config=None, **kwargs):
-    count = 0
+def get_samples_feed(config=None, formats=None, n=None, **kwargs):
+    """ Generator of the distinct hashes from the feeds of the configured clients, in the order of the clients.
+    
+    :param config:  path to the configuration file, or ConfigParser instance
+    :param formats: list of normalized file formats (e.g. ["pe", "elf"]) to keep ; when set, the entries with another
+                     or an unknown file format are left out, and so are the clients whose feed can be filtered on none
+                     of these formats (default: None, that is, all the entries)
+    :param n:       maximum number of hashes to yield ; the next clients are not queried once it is reached (default:
+                     None, that is, all the hashes)
+    """
+    formats = [_valid_format(f) for f in formats or []]
+    n = None if n is None else _valid_number(n)
+    count, seen = 0, set()
     for client in kwargs['clients']:
+        if n is not None and count >= n:
+            break
+        if len(formats) > 0 and not client._feed_supports(formats):
+            logger.warning(f"{client.name} skipped (its feed cannot be filtered on {', '.join(formats)})")
+            continue
         logger.debug(f"trying {client.name}...")
         try:
             for h in client.get_malware_feed():
+                # the same sample is often published by several feeds
+                if h.lower() in seen:
+                    continue
+                seen.add(h.lower())
                 yield h
                 count += 1
+                if n is not None and count >= n:
+                    break
         except ServiceUnavailable as e:
             logger.debug(e)
         except Exception as e:

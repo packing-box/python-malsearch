@@ -29,3 +29,4 @@ class JoeSandbox(API):
         if hashlib.new(htype, content).hexdigest() != hash and content[:2] == b"PK":
             self._unzip(b"infected")
         self._save()
+

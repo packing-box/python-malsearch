@@ -54,13 +54,9 @@ class Sorel20M(API):
             self.content = zlib.decompress(self.content)
         except zlib.error:
             raise ServiceUnavailable(self.__class__.__name__, "unexpected content")
-        if self._rearm(hash):
-            self._save()
-            return
-        # still useful for static analysis, hence saved anyway
-        logger.warning(f"{self.name}: could not restore the headers of {hash}, hence saved disarmed")
-        postcheck, self._postcheck = self._postcheck, False
-        try:
-            self._save()
-        finally:
-            self._postcheck = postcheck
+        if not self._rearm(hash) and not self._check_hash:
+            # still useful for static analysis, hence saved anyway when the hash check is disabled
+            logger.warning(f"{self.name}: could not restore the headers of {hash}, hence saved disarmed")
+        # raises HashMismatchError if the headers could not be restored and the hash check is enabled
+        self._save()
+

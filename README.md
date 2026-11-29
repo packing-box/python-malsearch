@@ -3,11 +3,11 @@
 <h3 align="center">Search for samples from various malware databases.</h3>
 
 [![PyPi](https://img.shields.io/pypi/v/malsearch.svg)](https://pypi.python.org/pypi/malsearch/)
+[![Python Versions](https://img.shields.io/pypi/pyversions/malsearch.svg)](https://pypi.python.org/pypi/malsearch/)
 [![Read The Docs](https://readthedocs.org/projects/python-malsearch/badge/?version=latest)](https://python-malsearch.readthedocs.io/en/latest/?badge=latest)
 [![Build Status](https://github.com/packing-box/python-malsearch/actions/workflows/python-package.yml/badge.svg)](https://github.com/packing-box/python-malsearch/actions/workflows/python-package.yml)
 [![Security](https://github.com/packing-box/python-malsearch/actions/workflows/security.yml/badge.svg)](https://github.com/packing-box/python-malsearch/actions/workflows/security.yml)
 [![Coverage Status](https://raw.githubusercontent.com/packing-box/python-malsearch/coverage-badge/docs/coverage.svg)](#)
-[![Python Versions](https://img.shields.io/pypi/pyversions/malsearch.svg)](https://pypi.python.org/pypi/malsearch/)
 [![License](https://img.shields.io/pypi/l/malsearch.svg)](https://pypi.python.org/pypi/malsearch/)
 
 This library communicates with the APIs of the following malware databases to download samples by hash and, for some of them, to get feeds of recent sample hashes:
@@ -89,18 +89,27 @@ malsearch -f hashes.txt -o samples --disable-cache
 
 # download the latest samples published by the hash feeds
 malsearch -m -o samples
+
+# idem, only keeping the Windows and Linux executables
+malsearch -m -o samples --format pe elf
+
+# only download 10 samples from the hash feeds
+malsearch -m -n 10 -o samples
 ```
 
 | Option                          | Description                                                                           |
 |:--------------------------------|:--------------------------------------------------------------------------------------|
 | `-f`, `--from-file FILE`        | read hashes from a file (one per line)                                                |
 | `-m`, `--from-malware-feed`     | get hashes from the malware feeds                                                     |
+| `--format FORMAT [FORMAT ...]`  | only keep the feed entries of the given file formats (e.g. `pe`, `elf`, `apk`)        |
+| `-n`, `--number N`              | only take the first N distinct hashes from the malware feeds                          |
 | `-c`, `--config FILE`           | INI configuration file (default: `~/.malsearch.conf`)                                 |
 | `-o`, `--output-dir DIR`        | output directory for downloaded samples (default: `.`)                                |
 | `--select NAME [NAME ...]`      | only use the given clients                                                            |
 | `--skip NAME [NAME ...]`        | do not use the given clients                                                          |
 | `-u`, `--unpacked`              | also download the unpacked versions of a packed sample (VirusTotal, UnpacMe)          |
 | `--disable-cache`               | disable the requests cache ("not found" answers are otherwise cached for one day)     |
+| `--no-check-hash`               | do not check that downloaded samples match their hashes                               |
 | `-v`, `--verbose`               | display debug information                                                             |
 
 Each sample is saved under its hash as the filename, and samples that already exist in the output directory are skipped. For each hash, the clients are tried in turn until one returns the sample. Several hashes are downloaded in parallel, with a progress bar if [`tqdm`](https://pypi.org/project/tqdm/) is installed.
@@ -116,8 +125,8 @@ from malsearch import download_samples, get_samples_feed
 download_samples("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9",
                  config="~/.malsearch.conf", output_dir="samples", select=["malwarebazaar", "virustotal"])
 
-# iterate over the hashes from the malware feeds
-for h in get_samples_feed(config="~/.malsearch.conf"):
+# iterate over the hashes of the PE files from the malware feeds
+for h in get_samples_feed(config="~/.malsearch.conf", formats=["pe"]):
     print(h)
 ```
 

@@ -53,3 +53,4 @@ class AnyRun(API):
         if hashlib.new(_hash_type(hash), self.content).hexdigest() != hash and self.content[:2] == b"PK":
             self._unzip(b"infected")
         self._save()
+

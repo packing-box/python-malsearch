@@ -17,3 +17,4 @@ class PolySwarm(API):
     @hashtype("md5", "sha1", "sha256")
     def get_file_by_hash(self, hash):
         self._get(f"consumer/download/{_hash_type(hash)}/{hash}", params={'community': "default"})._save()
+

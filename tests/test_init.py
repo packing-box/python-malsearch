@@ -106,6 +106,30 @@ class TestInit(TestCase):
         # Maldatabase has no get_file_by_hash, hence it is not even tried
         self.assertNotIn("trying maldatabase", log)
 
+    def test_download_mismatch(self):
+        # a client serving content that does not match the hash is skipped, with a warning, and nothing is saved
+        self._write("[API keys]\nmalshare = key\nmalwarebazaar = key\n")
+        def _bad_download(self, hash):
+            self.hash, self.content = hash, b"not the sample"
+            self._save()
+        with mock.patch.object(MalShare, "get_file_by_hash", _bad_download), \
+             mock.patch.object(MalwareBazaar, "get_file_by_hash", _bad_download), \
+             self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertIsNone(download_sample(SHA256, config=self.conf, output_dir=self.tmp))
+        self.assertEqual(sum("does not match" in l for l in logs.output), 2)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, SHA256)))
+        # the next client is tried
+        with mock.patch.object(MalShare, "get_file_by_hash", _bad_download), \
+             mock.patch.object(MalwareBazaar, "get_file_by_hash", _fake_download):
+            self.assertIsInstance(download_sample(SHA256, config=self.conf, output_dir=self.tmp), MalwareBazaar)
+        # unless the hash check is disabled
+        with mock.patch.object(MalShare, "get_file_by_hash", _bad_download), \
+             mock.patch.object(MalwareBazaar, "get_file_by_hash", _fake_download):
+            c = download_sample(SHA256, config=self.conf, output_dir=self.tmp, overwrite=True, check_hash=False)
+        self.assertIsInstance(c, MalShare)
+        with open(os.path.join(self.tmp, SHA256), 'rb') as f:
+            self.assertEqual(f.read(), b"not the sample")
+
     def test_select_skip(self):
         self._write("[API keys]\nmalshare = key\nmalwarebazaar = key\n")
         with mock.patch.object(MalShare, "get_file_by_hash") as ms, \
@@ -162,6 +186,60 @@ class TestInit(TestCase):
         self.assertIn("got 2 hashes", log)
         # VirusTotal has no feed, hence it is not even tried
         self.assertNotIn("trying virustotal", log)
+
+    def test_feed_number(self):
+        self._write("[API keys]\nmalshare = key\nmalwarebazaar = key\nurlhaus = key\n")
+        h = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(5)]
+        def _feeds():
+            # MalwareBazaar repeats a hash of MalShare (in uppercase) ; URLhaus comes last
+            return mock.patch.object(MalShare, "get_malware_feed", side_effect=lambda: iter(h[:2])), \
+                   mock.patch.object(MalwareBazaar, "get_malware_feed",
+                                     side_effect=lambda: iter([h[1].upper(), h[2], h[3]])), \
+                   mock.patch.object(URLhaus, "get_malware_feed", side_effect=lambda: iter([h[4]]))
+        # no limit: distinct hashes of all the feeds
+        ms, mb, uh = _feeds()
+        with ms, mb, uh, self.assertLogs("malsearch", "INFO") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf)), h)
+        self.assertIn("INFO:malsearch:got 5 hashes", logs.output)
+        # the duplicate does not count ; URLhaus is not queried once the limit is reached
+        ms, mb, uh = _feeds()
+        with ms, mb, uh as get_uh, self.assertLogs("malsearch", "INFO") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf, n=3)), h[:3])
+        get_uh.assert_not_called()
+        self.assertIn("INFO:malsearch:got 3 hashes", logs.output)
+        # limit reached at the end of a feed
+        ms, mb, uh = _feeds()
+        with ms, mb as get_mb, uh:
+            self.assertEqual(list(get_samples_feed(config=self.conf, n="2")), h[:2])
+        get_mb.assert_not_called()
+        # fewer hashes than requested
+        ms, mb, uh = _feeds()
+        with ms, mb, uh:
+            self.assertEqual(list(get_samples_feed(config=self.conf, n=100)), h)
+        for n in [0, -1, "x", 1.5j]:
+            self.assertRaises(ValueError, list, get_samples_feed(config=self.conf, n=n))
+
+    def test_feed_number_formats(self):
+        # the limit applies to the entries kept by the file format filter
+        self._write("[API keys]\nmalwarebazaar = key\n")
+        samples = [{'sha256_hash': hashlib.sha256(str(i).encode()).hexdigest(), 'file_type': t}
+                   for i, t in enumerate(["elf", "exe", "zip", "dll", "exe"])]
+        r = mock.Mock(status_code=200, content=b"", headers={})
+        r.json.return_value = {'query_status': "ok", 'data': samples}
+        with mock.patch("requests.post", return_value=r):
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe"], n=2)),
+                             [samples[1]['sha256_hash'], samples[3]['sha256_hash']])
+
+    def test_feed_formats(self):
+        self._write("[API keys]\nmetadefender = key\nmalwarebazaar = key\n")
+        with mock.patch.object(MetaDefender, "get_malware_feed") as md, \
+             mock.patch.object(MalwareBazaar, "get_malware_feed", return_value=iter([SHA256])) as mb, \
+             self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe", "PDF"])), [SHA256])
+        md.assert_not_called()
+        mb.assert_called_once()
+        self.assertIn("WARNING:malsearch:metadefender skipped (its feed cannot be filtered on pe, pdf)", logs.output)
+        self.assertRaises(ValueError, list, get_samples_feed(config=self.conf, formats=["bad"]))
 
     def test_no_client(self):
         self._write("[API keys]\n")

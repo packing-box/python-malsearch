@@ -1,5 +1,5 @@
 # -*- coding: UTF-8 -*-
-from .__common__ import hashtype, API
+from .__common__ import hashtype, logger, API, HashMismatchError
 
 
 __all__ = ["VirusTotal"]
@@ -19,7 +19,11 @@ class VirusTotal(API):
             for n in self.json['data']['attributes'].get('names', []):
                 if n.endswith("_unpacked"):
                     hash2, _ = n.split("_", 1)
-                    self._get(f"files/{hash2}/download")._save(hash2)
+                    # a mismatching unpacked file is not to prevent downloading the sample
+                    try:
+                        self._get(f"files/{hash2}/download")._save(hash2)
+                    except HashMismatchError as e:
+                        logger.warning(e)
         # raw file, unless it comes zipped
         self._get(f"files/{hash}/download")._extract(b"infected")._save()
 

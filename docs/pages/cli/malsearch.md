@@ -3,7 +3,7 @@
 `malsearch` downloads samples by hash, from the command line arguments, from a file or from the hash feeds of the services.
 
 ```sh
-malsearch [sample_hash ...] [-f FILE] [-m] [-c CONFIG] [-o DIR] [--select NAME ... | --skip NAME ...] [-u] [--disable-cache] [-v]
+malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [-n N] [-c CONFIG] [-o DIR] [--select NAME ... | --skip NAME ...] [-u] [--disable-cache] [--no-check-hash] [-v]
 ```
 
 ## Options
@@ -13,16 +13,19 @@ malsearch [sample_hash ...] [-f FILE] [-m] [-c CONFIG] [-o DIR] [--select NAME .
 | `sample_hash` | hashes to download (MD5, SHA1, SHA224, SHA256, SHA384 or SHA512) |
 | `-f`, `--from-file FILE` | read hashes from a file (one per line) |
 | `-m`, `--from-malware-feed` | get hashes from the hash feeds of the services |
+| `--format FORMAT [FORMAT ...]` | only keep the feed entries of the given [file formats](../api.md#file-formats) (`pe`, `elf`, `macho`, `apk`, `dex`, `jar`, `msi`, `pdf`, `office`, `script`, `archive`, `html`, `lnk`); with `-m` only |
+| `-n`, `--number N` | only take the first `N` distinct hashes from the feeds, after the `--format` filter; with `-m` only |
 | `-c`, `--config FILE` | INI [configuration file](../configuration.md) (default: `~/.malsearch.conf`) |
 | `-o`, `--output-dir DIR` | output directory for downloaded samples, created if needed (default: `.`) |
 | `--select NAME [NAME ...]` | only use the given clients |
 | `--skip NAME [NAME ...]` | do not use the given clients |
 | `-u`, `--unpacked` | also download the unpacked versions of a packed sample ([VirusTotal](../clients/virustotal.md), [UnpacMe](../clients/unpacme.md)) |
 | `--disable-cache` | disable the requests cache ("not found" answers are otherwise cached for one day) |
+| `--no-check-hash` | save the downloaded samples without checking that they match their hashes |
 | `-v`, `--verbose` | display debug information |
 | `-h`, `--help` | show the help message and exit |
 
-The hashes from the arguments, from `-f` and from `-m` are combined. `--select` and `--skip` cannot be used together, and they take all the names that follow them: put the hashes **before** them.
+The hashes from the arguments, from `-f` and from `-m` are combined. `--select`, `--skip` and `--format` take all the values that follow them: put the hashes **before** them. `--select` and `--skip` cannot be used together.
 
 ## Examples
 
@@ -54,6 +57,18 @@ malsearch -m -o samples
 
 ```sh
 malsearch -m -o samples --select malshare
+```
+
+Only download the Windows and Linux executables published by the feeds (the feeds that cannot be filtered on these formats are skipped):
+
+```sh
+malsearch -m -o samples --format pe elf
+```
+
+Only download 10 samples from the feeds, taken in the order of the `API keys` section of the configuration file (fewer if the feeds publish fewer):
+
+```sh
+malsearch -m -n 10 -o samples
 ```
 
 Download a packed sample and its unpacked files from VirusTotal:

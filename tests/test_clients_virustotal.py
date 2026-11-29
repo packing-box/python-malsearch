@@ -74,6 +74,22 @@ class TestVirusTotal(TestCase):
         self.assertEqual(self._read(HASH2), UNPACKED)
         self.assertEqual(self._read(HASH), DATA)
 
+    def test_download_unpacked_mismatch(self):
+        # an unpacked file that does not match its hash is not saved, but the sample still is
+        report = _json({'data': {'attributes': {'names': [f"{HASH2}_unpacked"]}}})
+        with mock.patch("requests.get", side_effect=[report, _response(b"other"), _response(DATA)]), \
+             self.assertLogs("malsearch", "WARNING") as logs:
+            VirusTotal(api_key=API_KEY, output_dir=self.tmp, unpacked=True).get_file_by_hash(HASH)
+        self.assertIn(f"does not match {HASH2}", logs.output[0])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, HASH2)))
+        self.assertEqual(self._read(HASH), DATA)
+
+    def test_download_mismatch(self):
+        with mock.patch("requests.get", return_value=_response(b"other")):
+            self.assertRaises(HashMismatchError, VirusTotal(api_key=API_KEY, output_dir=self.tmp).get_file_by_hash,
+                              HASH)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, HASH)))
+
     def test_hash_not_found(self):
         r = _json({'error': {'code': "NotFoundError", 'message': f"File \"{HASH}\" not found"}}, 404, "Not Found")
         with mock.patch("requests.get", return_value=r):

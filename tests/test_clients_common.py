@@ -13,7 +13,7 @@ from requests import exceptions, Response
 from tempfile import TemporaryDirectory
 from unittest import mock, TestCase
 
-from malsearch.clients.__common__ import _hash_type, _server_message, _valid_hash, hashtype, _Base, API, Web
+from malsearch.clients.__common__ import HashMismatchError, _format_tags, _valid_format, _hash_type, _server_message, _valid_hash, hashtype, _Base, API, Web
 
 
 TEST_HASHES = {
@@ -97,6 +97,53 @@ class TestHashes(TestCase):
         self.assertEqual(c.hash, HASH)
 
 
+class TestFormats(TestCase):
+    def test_format_tags(self):
+        # file types, MIME types, libmagic descriptions and lists of tags
+        self.assertEqual(_format_tags("exe"), {"exe", "pe"})
+        self.assertEqual(_format_tags("dll", "application/x-dosexec"), {"dll", "application/x-dosexec", "pe"})
+        self.assertIn("pe", _format_tags("PE32+ executable (DLL) (GUI) x86-64, for MS Windows"))
+        self.assertIn("elf", _format_tags("ELF 64-bit LSB executable, x86-64"))
+        self.assertIn("macho", _format_tags("Mach-O 64-bit x86_64 executable"))
+        self.assertIn("pdf", _format_tags("PDF document, version 1.4"))
+        self.assertIn("archive", _format_tags("Zip archive data, at least v2.0 to extract"))
+        self.assertIn("office", _format_tags("EXE", ["docx"]))
+        self.assertIn("pe", _format_tags(None, ["peexe", "64bits"]))
+        # unknown format
+        for values in [(), (None, ), ("", "unknown"), ([], ), (123, )]:
+            self.assertEqual(_format_tags(*values), set())
+
+    def test_valid_format(self):
+        self.assertEqual(_valid_format("PE"), "pe")
+        self.assertEqual(_valid_format(" Elf "), "elf")
+        # only the normalized file formats, not the values of the services
+        for fmt in ["dll", "exe", "executable", "PE32"]:
+            self.assertRaises(ValueError, _valid_format, fmt)
+
+    def test_format_map(self):
+        class Typed(_Base):
+            _format_map = {'pe': ["exe", "dll"], 'office': ["doc", "dll"]}
+        self.assertTrue(Typed()._feed_supports(["elf", "PE"]))
+        self.assertFalse(Typed()._feed_supports(["elf"]))
+        self.assertFalse(DummyClient()._feed_supports(["pe"]))
+        self.assertRaises(ValueError, Typed()._feed_supports, ["dll"])
+        # values in the order of the formats, without duplicates nor unmapped formats
+        self.assertEqual(Typed(formats=["office", "elf", "pe"])._format_values(), ["doc", "dll", "exe"])
+        self.assertEqual(Typed()._format_values(), [])
+
+    def test_filter_feed(self):
+        entries = [("1", "exe"), ("2", "elf"), ("3", "dll", "application/x-dosexec"), ("4", None), ("5", "unknown")]
+        self.assertEqual(list(DummyClient()._filter_feed(entries)), ["1", "2", "3", "4", "5"])
+        with self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(DummyClient(formats=["PE"])._filter_feed(entries)), ["1", "3"])
+        self.assertEqual(logs.output, ["WARNING:malsearch:dummyclient: left out 2 feed entries without file format"])
+        with self.assertLogs("malsearch", "WARNING"):
+            self.assertEqual(list(DummyClient(formats=["elf", "pdf"])._filter_feed(entries)), ["2"])
+        with self.assertNoLogs("malsearch", "WARNING"):
+            self.assertEqual(list(DummyClient(formats=["pe"])._filter_feed(entries[:3])), ["1", "3"])
+        self.assertRaises(ValueError, list, DummyClient(formats=["bad"])._filter_feed(entries))
+
+
 class TestServerMessage(TestCase):
     def test_messages(self):
         for data, msg in [({'errors': [{'code': 4, 'message': "Invalid API key"}]}, "Invalid API key"),
@@ -155,14 +202,29 @@ class TestBase(TestCase):
         c.hash, c.content = HASH, DATA
         with self.assertNoLogs("malsearch", "WARNING"):
             c._save()
+        # mismatching content: not saved, content dropped and error raised
+        os.remove(os.path.join(self.tmp, HASH))
         c.content = b"other"
-        with self.assertLogs("malsearch", "WARNING") as logs:
+        with self.assertRaises(HashMismatchError) as e:
             c._save()
-        self.assertIn("content and hash mismatch", logs.output[0])
-        # no post-check
-        c._postcheck = False
+        self.assertIn(f"does not match {HASH}", str(e.exception))
+        self.assertFalse(hasattr(c, "content"))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, HASH)))
+        # a filename that is a hash is checked against this hash (e.g. unpacked files)
+        c.content = b"other"
+        self.assertRaises(HashMismatchError, c._save, HASH.upper())
+        c.content = DATA
+        self.assertIsNotNone(c._save(HASH.upper()))
+        # no hash check
+        c._check_hash = False
+        c.content = b"other"
         with self.assertNoLogs("malsearch", "WARNING"):
             c._save()
+        with open(os.path.join(self.tmp, HASH), 'rb') as f:
+            self.assertEqual(f.read(), b"other")
+        # former name of the option
+        self.assertFalse(DummyClient(postcheck=False)._check_hash)
+        self.assertTrue(DummyClient()._check_hash)
         # unexpected error (output directory does not exist)
         c._output_dir = os.path.join(self.tmp, "does-not-exist")
         with self.assertLogs("malsearch", "ERROR"):

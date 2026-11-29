@@ -5,10 +5,60 @@ import logging
 
 __all__ = ["API", "Web"]
 
+# file formats with the values (file types, extensions, first words of libmagic descriptions, MIME types) the services
+#  use for them
+_FORMATS = {
+    'pe':      ["exe", "dll", "sys", "scr", "cpl", "ocx", "drv", "efi", "pe32", "pe32+", "peexe", "pedll",
+                "application/x-dosexec", "application/x-msdownload", "application/vnd.microsoft.portable-executable"],
+    'elf':     ["so", "application/x-elf", "application/x-executable", "application/x-sharedlib",
+                "application/x-pie-executable"],
+    'macho':   ["mach-o", "dylib", "application/x-mach-binary"],
+    'apk':     ["application/vnd.android.package-archive"],
+    'dex':     ["dalvik", "application/x-dex"],
+    'jar':     ["class", "java", "application/java-archive", "application/x-java-applet"],
+    'msi':     ["application/x-msi"],
+    'pdf':     ["application/pdf"],
+    'office':  ["doc", "docx", "docm", "dot", "dotm", "xls", "xlsx", "xlsm", "xlsb", "ppt", "pptx", "pptm", "rtf",
+                "one", "composite", "application/msword", "application/vnd.ms-excel",
+                "application/vnd.ms-powerpoint", "application/vnd.ms-office", "application/rtf", "text/rtf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+    'script':  ["js", "jse", "vbs", "vbe", "ps1", "bat", "cmd", "sh", "hta", "wsf", "py", "pl", "php",
+                "application/javascript", "text/javascript", "text/x-shellscript", "text/x-msdos-batch",
+                "text/x-python", "text/x-perl", "text/x-php"],
+    'archive': ["zip", "rar", "7z", "gz", "gzip", "tar", "xz", "bz2", "cab", "iso", "img", "ace", "arj", "lzh",
+                "application/zip", "application/x-rar", "application/vnd.rar", "application/x-7z-compressed",
+                "application/gzip", "application/x-tar", "application/x-xz", "application/x-bzip2",
+                "application/vnd.ms-cab-compressed", "application/x-iso9660-image"],
+    'html':    ["htm", "text/html"],
+    'lnk':     ["application/x-ms-shortcut"],
+}
+_FORMAT_ALIASES = {a: f for f, aliases in _FORMATS.items() for a in aliases}
 _HASHTYPES_MAP = {'md5': 32, 'sha1': 40, 'sha224': 56, 'sha256': 64, 'sha384': 96, 'sha512': 128}
 _MIN_BACKOFF = 300
 
 logger = logging.getLogger("malsearch")
+
+
+def _format_tags(*values):
+    """ Get the tags of a feed entry from the file type values given by the service (strings or lists of strings): the
+         values themselves, the first word of each (e.g. "pe32" for "PE32 executable (GUI) Intel 80386") and the
+         file formats they map to. An empty set means that the file format is unknown. """
+    tags = set()
+    for value in values:
+        for v in (value if isinstance(value, (list, tuple)) else [value]):
+            if not isinstance(v, str) or (v := v.strip().lower()) in ("", "unknown"):
+                continue
+            tags.update({v, v.split()[0].rstrip(",;:")})
+    return tags | {_FORMAT_ALIASES[t] for t in tags if t in _FORMAT_ALIASES}
+
+
+def _valid_format(fmt):
+    """ Check that the given file format is one of the normalized file formats (e.g. "pe"). """
+    if (f := str(fmt).strip().lower()) not in _FORMATS:
+        raise ValueError(f"unknown file format '{fmt}' (choose among: {', '.join(_FORMATS)})")
+    return f
 
 
 def _hash_type(hash, *types):
@@ -64,6 +114,14 @@ class HashNotFoundError(Exception):
 builtins.HashNotFoundError = HashNotFoundError
 
 
+class HashMismatchError(Exception):
+    __module__ = 'builtins'
+    
+    def __init__(self, hash, computed, name):
+        super().__init__(f"{name} served content that does not match {hash} (got {computed})")
+builtins.HashMismatchError = HashMismatchError
+
+
 class ServiceUnavailable(Exception):
     __module__ = 'builtins'
     
@@ -73,11 +131,19 @@ builtins.ServiceUnavailable = ServiceUnavailable
 
 
 class _Base:
+    _feed_formats = False  # whether the feed of the service gives the file format of its entries
+    _format_map = {}       # normalized file formats mapped to the values of the service's own file type filter
+    
     def __init__(self, **kwargs):
         self.name = self.__class__.__name__.lower()
         self._error = False
         self._output_dir = "./"
-        self._postcheck = True
+        self._check_hash = True
+        self._formats = None
+        self._n = None
+        # backward compatibility: "postcheck" was the former name of "check_hash"
+        if 'postcheck' in kwargs and 'check_hash' not in kwargs:
+            kwargs['check_hash'] = kwargs.pop('postcheck')
         for k, v in kwargs.items():
             setattr(self, f"_{k}", v)
     
@@ -124,25 +190,60 @@ class _Base:
             pass
         return self
     
+    def _check(self, hash):
+        """ Check that the downloaded content matches the given hash (unless check_hash is False) ; otherwise, drop the
+             content and raise HashMismatchError. """
+        import hashlib
+        if self._check_hash and (htype := _hash_type(hash)) is not None:
+            if (computed := hashlib.new(htype, self.content).hexdigest()) != hash.lower():
+                del self.content
+                raise HashMismatchError(hash.lower(), computed, self.__class__.__name__)
+        return self
+    
+    def _feed_supports(self, formats):
+        """ Whether the feed of the service can be filtered on (at least one of) the given file formats, either because
+             it gives the file format of its entries or because the service filters on it. """
+        return self._feed_formats or any(_valid_format(f) in self._format_map for f in formats)
+    
+    def _format_values(self):
+        """ Values of the service's own file type filter for the selected file formats, without duplicates. """
+        return list(dict.fromkeys(v for f in self._formats or [] for v in self._format_map.get(_valid_format(f), [])))
+    
+    def _filter_feed(self, entries):
+        """ Yield the hashes of the feed entries, given as tuples (hash, file type values...), leaving out those whose
+             file format is not among the selected ones (formats), if any, including those with an unknown format. """
+        formats = {_valid_format(f) for f in self._formats or []}
+        unknown = 0
+        for h, *types in entries:
+            if formats:
+                if len(tags := _format_tags(*types)) == 0:
+                    unknown += 1
+                    continue
+                if len(tags & formats) == 0:
+                    continue
+            yield h
+        if unknown > 0:
+            logger.warning(f"{self.name}: left out {unknown} feed entries without file format")
+    
     def _save(self, filename=None):
+        """ Save the downloaded content under the hash of the sample, or under the given filename, after checking that
+             it matches this hash (or the filename, if it is a hash itself, e.g. for unpacked files). """
         import os
         from os.path import join
         try:
             c = self.content
+        except AttributeError:
+            if self.enabled:
+                [logger.debug, logger.error][self._error]("cannot save (no content downloaded)")
+            return self
+        # never write a file whose content does not match its hash
+        self._check(filename or self.hash)
+        try:
             # samples may be executables ; never make them executable, only readable and writable by the owner
             path = join(self._output_dir, filename or self.hash)
             with open(path, 'wb', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
                 f.write(c)
             os.chmod(path, 0o600)  # also applies when overwriting an existing sample
-            if filename is None and self._postcheck:
-                import hashlib
-                h = getattr(hashlib, _hash_type(self.hash))()
-                h.update(self.content)
-                if (hd := h.hexdigest()) != self.hash:
-                    logger.warning(f"content and hash mismatch ({hd} != {self.hash})")
-        except AttributeError:
-            if self.enabled:
-                [logger.debug, logger.error][self._error]("cannot save (no content downloaded)")
         except Exception as e:
             logger.exception(e)
         return self

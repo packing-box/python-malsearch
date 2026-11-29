@@ -1,5 +1,5 @@
 # -*- coding: UTF-8 -*-
-from .__common__ import hashtype, logger, API, HashNotFoundError, ServiceUnavailable
+from .__common__ import hashtype, logger, API, HashMismatchError, HashNotFoundError, ServiceUnavailable
 
 
 __all__ = ["UnpacMe"]
@@ -78,9 +78,9 @@ class UnpacMe(API):
     def get_malware_feed(self):
         # latest page of the feed of unpacked samples (requires a plan with feed access)
         self._get("private/feed/unpacked")
-        for submission in getattr(self, "json", {}).get('submissions') or []:
-            if submission.get('submission_sha256'):
-                yield submission['submission_sha256']
+        yield from self._filter_feed((s['submission_sha256'], )
+                                     for s in getattr(self, "json", {}).get('submissions') or []
+                                     if s.get('submission_sha256'))
 
     @hashtype("sha256")
     def get_file_by_hash(self, hash):
@@ -93,6 +93,9 @@ class UnpacMe(API):
                         self._fetch(child)._save(child)
                     except (HashNotFoundError, ServiceUnavailable) as e:
                         logger.debug(e)
+                    except HashMismatchError as e:
+                        logger.warning(e)
             except (HashNotFoundError, ServiceUnavailable) as e:
                 logger.debug(e)
         self._fetch(hash)._save()
+

@@ -40,6 +40,11 @@ class TestMaldatabase(TestCase):
         get.assert_called_once_with(f"{URL}/", params=None,
                                     headers={'Accept-Encoding': "gzip, deflate", 'Authorization': API_KEY})
         self.assertEqual(feed, [s['sha256'] for s in SAMPLES])
+        # file formats
+        samples = [dict(s, type=t) for s, t in zip(SAMPLES, ["EXE", "PDF", "EXE"])]
+        with mock.patch("requests.get", return_value=_response(json.dumps(samples).encode())):
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe"])),
+                             [samples[0]['sha256'], samples[2]['sha256']])
         # other hash types
         with mock.patch("requests.get", return_value=_response(json.dumps(SAMPLES).encode())):
             self.assertEqual(list(Maldatabase(api_key=API_KEY).get_malware_feed("md5")), [s['md5'] for s in SAMPLES])

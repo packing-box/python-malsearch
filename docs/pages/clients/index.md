@@ -24,6 +24,8 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 | [VirusShare](virusshare.md) | `virusshare` | `VirusShare` | all six | | |
 | [VirusTotal](virustotal.md) | `virustotal` | `VirusTotal` | MD5, SHA1, SHA256 | | ✓ |
 
+The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples: see `--format` and [File formats](../api.md#file-formats).
+
 ## About the examples
 
 In the examples of the client pages, replace `<sha256>` (or `<md5>`) with the hash of the sample to download, and `YOUR-KEY` with your API key. On the command line, `--select <name>` restricts MalSearch to that client; without it, every configured client is tried in turn.

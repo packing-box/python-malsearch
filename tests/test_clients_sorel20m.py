@@ -73,16 +73,18 @@ class TestSorel20M(TestCase):
         self.assertEqual(self._read(h), data)
 
     def test_cannot_rearm(self):
-        # unknown original values: the disarmed sample is saved anyway, with a single warning
+        # unknown original values: the disarmed sample does not match the hash, hence it is not saved...
         disarmed = _pe(0, 0)
         h = hashlib.sha256(_pe(0x1234, 2)).hexdigest()
+        with mock.patch("requests.get", return_value=_response(zlib.compress(disarmed))):
+            self.assertRaises(HashMismatchError, Sorel20M(output_dir=self.tmp).get_file_by_hash, h)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, h)))
+        # ... unless the hash check is disabled: it is then saved anyway, with a single warning
         with mock.patch("requests.get", return_value=_response(zlib.compress(disarmed))), \
              self.assertLogs("malsearch", "WARNING") as logs:
-            c = Sorel20M(output_dir=self.tmp)
-            c.get_file_by_hash(h)
+            Sorel20M(output_dir=self.tmp, check_hash=False).get_file_by_hash(h)
         self.assertEqual(len(logs.output), 1)
         self.assertIn("saved disarmed", logs.output[0])
-        self.assertTrue(c._postcheck)
         self.assertEqual(self._read(h), disarmed)
 
     def test_cannot_rearm_cases(self):
@@ -91,9 +93,11 @@ class TestSorel20M(TestCase):
         for data in [b"\x7fELF not a PE", _pe(0x14c, 0), _pe(0, 2), pe[:0x40] + b"PE\0\0" + b"\0" * 4,
                      b"MZ" + b"\0" * 10, _pe(0, 0, magic=0x107)]:
             h = hashlib.sha256(data + b"original").hexdigest()
+            with mock.patch("requests.get", return_value=_response(zlib.compress(data))):
+                self.assertRaises(HashMismatchError, Sorel20M(output_dir=self.tmp).get_file_by_hash, h)
             with mock.patch("requests.get", return_value=_response(zlib.compress(data))), \
                  self.assertLogs("malsearch", "WARNING") as logs:
-                Sorel20M(output_dir=self.tmp).get_file_by_hash(h)
+                Sorel20M(output_dir=self.tmp, check_hash=False).get_file_by_hash(h)
             self.assertIn("saved disarmed", logs.output[0])
             self.assertEqual(self._read(h), data)
 

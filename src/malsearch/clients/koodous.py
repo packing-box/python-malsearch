@@ -31,3 +31,4 @@ class Koodous(API):
             raise ServiceUnavailable(self.__class__.__name__, e.__class__.__name__)
         self.content = r.content
         self._save()
+

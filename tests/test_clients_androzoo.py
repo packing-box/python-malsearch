@@ -98,8 +98,9 @@ class TestAndroZoo(TestCase):
             with lock:
                 state['active'] -= 1
             return _response(DATA)
-        with mock.patch("requests.get", side_effect=_slow_get), self.assertLogs("malsearch", "WARNING"):
-            threads = [threading.Thread(target=AndroZoo(api_key=API_KEY, output_dir=self.tmp).get_file_by_hash,
+        with mock.patch("requests.get", side_effect=_slow_get):
+            threads = [threading.Thread(target=AndroZoo(api_key=API_KEY, output_dir=self.tmp,
+                                                        check_hash=False).get_file_by_hash,
                                         args=(hashlib.sha256(str(i).encode()).hexdigest(), )) for i in range(40)]
             for t in threads:
                 t.start()
