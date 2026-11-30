@@ -13,7 +13,8 @@ from requests import exceptions, Response
 from tempfile import TemporaryDirectory
 from unittest import mock, TestCase
 
-from malsearch.clients.__common__ import HashMismatchError, _format_tags, _valid_format, _hash_type, _server_message, _valid_hash, hashtype, _Base, API, Web
+from malsearch.clients.__common__ import HashMismatchError, HashNotFoundError, ServiceUnavailable, \
+                                        _format_tags, _magic_format, _valid_format, _valid_lookups, _hash_type, _server_message, _valid_hash, hashtype, _Base, API, Web
 
 
 TEST_HASHES = {
@@ -142,6 +143,71 @@ class TestFormats(TestCase):
         with self.assertNoLogs("malsearch", "WARNING"):
             self.assertEqual(list(DummyClient(formats=["pe"])._filter_feed(entries[:3])), ["1", "3"])
         self.assertRaises(ValueError, list, DummyClient(formats=["bad"])._filter_feed(entries))
+
+    def test_lookup_format(self):
+        class Lookup(_Base):
+            def _lookup_format(self, h):
+                self.calls.append(h)
+                if h == "missing":
+                    raise HashNotFoundError(h, "Lookup")
+                if h == "down":
+                    raise ServiceUnavailable("Lookup", "rate limit")
+                return {"a": ("exe", ), "b": ("elf", ), "c": (None, )}.get(h, ("dll", ))
+        self.assertTrue(Lookup()._feed_supports(["apk"]))
+        entries = [("1", "exe"), ("a", None), ("b", ), ("c", ), ("missing", ), ("d", )]
+        # only the entries without file type values are looked up, and only when filtering
+        client = Lookup(formats=["pe"])
+        client.calls = []
+        with self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(client._filter_feed(entries)), ["1", "a", "d"])
+        self.assertEqual(client.calls, ["a", "b", "c", "missing", "d"])
+        self.assertEqual(logs.output, ["WARNING:malsearch:lookup: left out 2 feed entries without file format"])
+        client = Lookup()
+        client.calls = []
+        self.assertEqual(len(list(client._filter_feed(entries))), 6)
+        self.assertEqual(client.calls, [])
+        # capped number of lookups
+        client = Lookup(formats=["pe"], max_lookups=1)
+        client.calls = []
+        with self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(client._filter_feed(entries)), ["1", "a"])
+        self.assertEqual(client.calls, ["a"])
+        self.assertEqual(logs.output, ["WARNING:malsearch:lookup: left out 4 feed entries without file format (file "
+                                       "format lookups limited to 1)"])
+        # no more lookups once the service is unavailable
+        client = Lookup(formats=["pe"])
+        client.calls = []
+        with self.assertLogs("malsearch", "WARNING"):
+            self.assertEqual(list(client._filter_feed([("down", ), ("a", ), ("1", "exe")])), ["1"])
+        self.assertEqual(client.calls, ["down"])
+        # default and invalid maximum numbers of lookups
+        self.assertEqual(Lookup()._max_lookups, 100)
+        self.assertEqual(Lookup(max_lookups=None)._max_lookups, 100)
+        self.assertEqual(Lookup(max_lookups="0")._max_lookups, 0)
+        for n in [-1, "x", 1.5j]:
+            self.assertRaises(ValueError, _valid_lookups, n)
+
+    def test_magic_format(self):
+        def _zip(*names):
+            with io.BytesIO() as buffer:
+                with zipfile.ZipFile(buffer, 'w') as z:
+                    for n in names:
+                        z.writestr(n, b"x")
+                return buffer.getvalue()
+        ole = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 64
+        lnk = b"L\x00\x00\x00" + bytes.fromhex("0114020000000000c000000000000046") + b"\x00" * 56
+        for data, fmt in [
+            (b"MZ\x90\x00", "pe"), (b"\x7fELF\x02\x01", "elf"), (b"\xcf\xfa\xed\xfe\x07", "macho"),
+            (b"\xca\xfe\xba\xbe\x00\x00\x00\x02", "macho"), (b"\xca\xfe\xba\xbe\x00\x00\x00\x34", "jar"),
+            (b"dex\n035\x00", "dex"), (b"%PDF-1.7", "pdf"), (b"junk\n%PDF-1.4", "pdf"), (b"{\\rtf1\\ansi", "office"),
+            (ole + "WordDocument".encode("utf-16-le"), "office"), (ole, None),
+            (_zip("AndroidManifest.xml", "classes.dex"), "apk"), (_zip("[Content_Types].xml", "word/document.xml"), "office"),
+            (_zip("META-INF/MANIFEST.MF", "a/B.class"), "jar"), (_zip("readme.txt"), "archive"),
+            (b"PK\x03\x04truncated", "archive"), (lnk, "lnk"), (b"Rar!\x1a\x07\x01\x00", "archive"),
+            (b"\x1f\x8b\x08\x00", "archive"), (b"\x00" * 257 + b"ustar\x00", "archive"),
+            (b"#!/bin/sh\n", "script"), (b"\xef\xbb\xbf\n <!DOCTYPE html><html>", "html"), (b"<HTML>", "html"),
+            (b"plain text", None), (b"M", None), (b"", None), (None, None)]:
+            self.assertEqual(_magic_format(data), fmt, data)
 
 
 class TestServerMessage(TestCase):

@@ -24,7 +24,7 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 | [VirusShare](virusshare.md) | `virusshare` | `VirusShare` | all six | | |
 | [VirusTotal](virustotal.md) | `virustotal` | `VirusTotal` | MD5, SHA1, SHA256 | | ✓ |
 
-The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples: see `--format` and [File formats](../api.md#file-formats).
+The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples. MalSearch also determines the file format of theZoo's samples from their content, and looks up that of MetaDefender's samples, one request per sample: see `--format` and [File formats](../api.md#file-formats).
 
 ## About the examples
 

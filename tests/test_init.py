@@ -231,15 +231,17 @@ class TestInit(TestCase):
                              [samples[1]['sha256_hash'], samples[3]['sha256_hash']])
 
     def test_feed_formats(self):
-        self._write("[API keys]\nmetadefender = key\nmalwarebazaar = key\n")
-        with mock.patch.object(MetaDefender, "get_malware_feed") as md, \
+        self._write("[API keys]\nmalwarefeed = key\nmalwarebazaar = key\n")
+        with mock.patch.object(MalwareFeed, "get_malware_feed") as md, \
              mock.patch.object(MalwareBazaar, "get_malware_feed", return_value=iter([SHA256])) as mb, \
              self.assertLogs("malsearch", "WARNING") as logs:
             self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe", "PDF"])), [SHA256])
         md.assert_not_called()
         mb.assert_called_once()
-        self.assertIn("WARNING:malsearch:metadefender skipped (its feed cannot be filtered on pe, pdf)", logs.output)
+        self.assertIn("WARNING:malsearch:malwarefeed skipped (its feed cannot be filtered on pe, pdf)", logs.output)
         self.assertRaises(ValueError, list, get_samples_feed(config=self.conf, formats=["bad"]))
+        for n in [-1, "x"]:
+            self.assertRaises(ValueError, get_samples_feed, config=self.conf, formats=["pe"], max_lookups=n)
 
     def test_no_client(self):
         self._write("[API keys]\n")

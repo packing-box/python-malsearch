@@ -115,6 +115,34 @@ class TestTheZoo(TestCase):
             feed = set(get_samples_feed(config=self.conf))
         self.assertEqual(feed, {hashlib.sha256(d).hexdigest() for fs in SAMPLES.values() for d in fs.values()})
 
+    def test_feed_formats(self):
+        with mock.patch("requests.get", side_effect=FakeRepo().get):
+            self.assertTrue(TheZoo(formats=["elf"])._feed_supports(["elf"]))
+            self.assertEqual(set(get_samples_feed(config=self.conf, formats=["pe"])),
+                             {hashlib.sha256(d).hexdigest() for d in SAMPLES['Win32.Foo'].values()})
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["elf"])),
+                             [hashlib.sha256(SAMPLES['Linux.Bar']['bar.elf']).hexdigest()])
+        with open(self.cache) as f:
+            cache = json.load(f)
+        self.assertEqual(sorted(s[3] for a in cache.values() for s in a['samples']), ["elf", "pe", "pe"])
+
+    def test_index_without_formats(self):
+        # an index built before the file formats were stored is built again, once
+        repo = FakeRepo()
+        with mock.patch("requests.get", side_effect=repo.get):
+            TheZoo()._index()
+        with open(self.cache) as f:
+            cache = json.load(f)
+        for a in cache.values():
+            a['samples'] = [s[:3] for s in a['samples']]
+        with open(self.cache, 'w') as f:
+            json.dump(cache, f)
+        for downloads in [2, 0]:
+            TheZoo._samples, repo.calls = None, []
+            with mock.patch("requests.get", side_effect=repo.get):
+                TheZoo()._index()
+            self.assertEqual(len([u for u in repo.calls if u.endswith(".zip")]), downloads)
+
     def test_hash_not_found(self):
         with mock.patch("requests.get", side_effect=FakeRepo().get):
             for h in ["0" * 64, hashlib.md5(FakeRepo().files["malware/Binaries/Win32.Foo/win32.foo.zip"]).hexdigest()]:

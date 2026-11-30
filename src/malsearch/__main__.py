@@ -38,7 +38,7 @@ def main():
     from os import makedirs
     from .__init__ import _valid_conf, _valid_hash, _valid_hash_file, _valid_number, \
                            download_samples, get_samples_feed
-    from .clients.__common__ import _FORMATS
+    from .clients.__common__ import _FORMATS, _MAX_LOOKUPS, _valid_lookups
     parser = _parser("MalSearch", "This tool is aimed to search for malware samples across some public databases",
                      ["2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9",
                       "094fd325049b8a9cf6d3e5ef2a6d4cc6a567d7d49c35f8bb8dd9e3c6acf3d78d --select malwarebazaar",
@@ -53,6 +53,9 @@ def main():
     parser.add_argument("--format", dest="formats", nargs="+", type=str.lower, choices=list(_FORMATS),
                         metavar="FORMAT", help="only keep the feed entries of the given file formats ({})"
                                                .format(", ".join(_FORMATS)))
+    parser.add_argument("--max-lookups", type=_valid_lookups, metavar="N",
+                        help="with --format, look up the file format of at most N entries per feed that does not give "
+                             f"it (default: {_MAX_LOOKUPS})")
     parser.add_argument("-n", "--number", dest="n", type=_valid_number, metavar="N",
                         help="only take the first N distinct hashes from the malware feeds (default: all)")
     opt = parser.add_argument_group("optional arguments")
@@ -77,8 +80,8 @@ def main():
         args.sample_hash.extend(args.from_file)
     if not args.from_malware_feed:
         import logging
-        for opt, value in [("--format", args.formats), ("-n/--number", args.n)]:
-            if value:
+        for opt, value in [("--format", args.formats), ("--max-lookups", args.max_lookups), ("-n/--number", args.n)]:
+            if value is not None:
                 logging.getLogger("malsearch").warning(f"{opt} only applies to malware feeds (-m)")
     if args.from_malware_feed:
         for h in get_samples_feed(**vars(args)) or []:

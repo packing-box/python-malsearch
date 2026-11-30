@@ -13,6 +13,17 @@ class MetaDefender(API):
     #  to mean that the key lacks the privilege (sample sharing is reserved to partners of the malware exchange program)
     _invalid_key = lambda s, r: r.status_code in (401, 403)
 
+    def _lookup_format(self, hash):
+        """ Get the file type values of a sample from its hash lookup, as the feed does not give them (one request per
+             hash, counted against the lookup limit of the API key). """
+        self._get(f"hash/{hash}")
+        data = getattr(self, "json", None)
+        if not isinstance(info := data.get('file_info') if isinstance(data, dict) else None, dict):
+            return ()
+        # e.g. {"file_type_category": "E", "file_type_description": "Executable File", "file_type_extension": "exe/dll"}
+        ext = info.get('file_type_extension')
+        return (ext.split("/") if isinstance(ext, str) else ext), info.get('file_type_description')
+
     def get_malware_feed(self):
         # infected hashes of the last 30 days (requires a license with feed access)
         self._get("feed/infected/latest")

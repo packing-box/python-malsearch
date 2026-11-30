@@ -102,6 +102,7 @@ malsearch -m -n 10 -o samples
 | `-f`, `--from-file FILE`        | read hashes from a file (one per line)                                                |
 | `-m`, `--from-malware-feed`     | get hashes from the malware feeds                                                     |
 | `--format FORMAT [FORMAT ...]`  | only keep the feed entries of the given file formats (e.g. `pe`, `elf`, `apk`)        |
+| `--max-lookups N`               | look up the file format of at most N entries per feed that does not give it           |
 | `-n`, `--number N`              | only take the first N distinct hashes from the malware feeds                          |
 | `-c`, `--config FILE`           | INI configuration file (default: `~/.malsearch.conf`)                                 |
 | `-o`, `--output-dir DIR`        | output directory for downloaded samples (default: `.`)                                |

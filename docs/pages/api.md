@@ -43,7 +43,7 @@ if (client := download_sample("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab
 ### `get_samples_feed`
 
 ```python
-get_samples_feed(config=None, formats=None, n=None, **kwargs)
+get_samples_feed(config=None, formats=None, n=None, max_lookups=100, **kwargs)
 ```
 
 Yields the hashes from the feeds of the configured clients that have one, in the order of the clients, each hash only once (the same sample is often published by several feeds).
@@ -81,6 +81,7 @@ hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe"], n=10)
 | `max_workers` | number of parallel downloads, for `download_samples` only (default: 3 times the number of CPUs) |
 | `formats` | list of [file formats](#file-formats) to keep from the feeds, for `get_samples_feed` only (default: all) |
 | `n` | maximum number of distinct hashes to take from the feeds, after the `formats` filter, for `get_samples_feed` only (default: all) |
+| `max_lookups` | maximum number of entries per feed whose file format is looked up with another request to the service (see [File formats](#file-formats)), for `get_samples_feed` only, with `formats` (default: `100`) |
 
 The other keyword arguments are passed to the clients (see below).
 
@@ -104,6 +105,7 @@ client.get_file_by_hash("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04d
 | `unpacked` | also download the unpacked files ([VirusTotal](clients/virustotal.md), [UnpacMe](clients/unpacme.md)) |
 | `error` | log decoding, extraction and saving failures as errors instead of debug messages (default: `False`) |
 | `formats` | list of [file formats](#file-formats) that `get_malware_feed` keeps (default: all) |
+| `max_lookups` | maximum number of feed entries whose file format `get_malware_feed` looks up, with `formats` ([MetaDefender](clients/metadefender.md) only; default: `100`) |
 | `check_hash` | check that the downloaded content matches the hash before saving it, and raise `HashMismatchError` if it does not (default: `True`); unpacked files are checked against their own hashes. `postcheck`, its former name, is still accepted |
 
 ### Methods and attributes
@@ -193,6 +195,16 @@ A feed can be filtered in two ways:
 
     Malware Bazaar's results of all the file types are merged, from the most recent sample.
 
-- **by MalSearch**, from the file type that the feeds of [Hybrid Analysis](clients/hybridanalysis.md), [Maldatabase](clients/maldatabase.md) and [URLhaus](clients/urlhaus.md) give for each sample. The entries whose file format is unknown are left out, with a warning.
+- **by MalSearch**, from the file format of each sample, either given by the feed or determined by MalSearch:
+
+    | Service | Source of the file format |
+    |:--|:--|
+    | [Hybrid Analysis](clients/hybridanalysis.md), [Maldatabase](clients/maldatabase.md), [URLhaus](clients/urlhaus.md) | the file type that the feed gives for each sample |
+    | [theZoo](clients/thezoo.md) | the content of each sample (its magic bytes), read while indexing theZoo's archives, hence at no extra cost |
+    | [MetaDefender](clients/metadefender.md) | a hash lookup (`hash/{sha256}`) for each sample, as the feed does not give the file type; each lookup is one request, counted against the lookup limit of the API key, hence at most `max_lookups` lookups per run (`--max-lookups` on the command line, 100 by default) |
+
+    The entries whose file format remains unknown (e.g. beyond `max_lookups`, or not recognized from the magic bytes, such as MSI packages) are left out, with a warning.
+
+The file format of a sample cannot be obtained from the HTTP headers of the download links (e.g. with a `HEAD` request): the services serve samples as `application/octet-stream` or in ZIP archives, under their hashes, without any extension that would reveal it.
 
 When `formats` is set, `get_samples_feed` skips the clients that can filter on none of the requested formats (e.g. MalShare for `apk`), with a warning, and without querying them.

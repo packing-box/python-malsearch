@@ -166,6 +166,9 @@ def get_samples_feed(config=None, formats=None, n=None, **kwargs):
     :param formats: list of normalized file formats (e.g. ["pe", "elf"]) to keep ; when set, the entries with another
                      or an unknown file format are left out, and so are the clients whose feed can be filtered on none
                      of these formats (default: None, that is, all the entries)
+    :param max_lookups: maximum number of entries per feed whose file format is looked up with another request to the
+                         service, for the feeds that do not give it but can look it up (e.g. MetaDefender) ; only with
+                         formats (default: 100)
     :param n:       maximum number of hashes to yield ; the next clients are not queried once it is reached (default:
                      None, that is, all the hashes)
     """

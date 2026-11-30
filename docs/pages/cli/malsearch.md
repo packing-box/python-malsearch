@@ -3,7 +3,7 @@
 `malsearch` downloads samples by hash, from the command line arguments, from a file or from the hash feeds of the services.
 
 ```sh
-malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [-n N] [-c CONFIG] [-o DIR] [--select NAME ... | --skip NAME ...] [-u] [--disable-cache] [--no-check-hash] [-v]
+malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [--max-lookups N] [-n N] [-c CONFIG] [-o DIR] [--select NAME ... | --skip NAME ...] [-u] [--disable-cache] [--no-check-hash] [-v]
 ```
 
 ## Options
@@ -14,6 +14,7 @@ malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [-n N] [-c CONF
 | `-f`, `--from-file FILE` | read hashes from a file (one per line) |
 | `-m`, `--from-malware-feed` | get hashes from the hash feeds of the services |
 | `--format FORMAT [FORMAT ...]` | only keep the feed entries of the given [file formats](../api.md#file-formats) (`pe`, `elf`, `macho`, `apk`, `dex`, `jar`, `msi`, `pdf`, `office`, `script`, `archive`, `html`, `lnk`); with `-m` only |
+| `--max-lookups N` | look up the file format of at most `N` entries per feed that does not give it ([MetaDefender](../clients/metadefender.md)), one request per entry; with `--format` only (default: `100`) |
 | `-n`, `--number N` | only take the first `N` distinct hashes from the feeds, after the `--format` filter; with `-m` only |
 | `-c`, `--config FILE` | INI [configuration file](../configuration.md) (default: `~/.malsearch.conf`) |
 | `-o`, `--output-dir DIR` | output directory for downloaded samples, created if needed (default: `.`) |

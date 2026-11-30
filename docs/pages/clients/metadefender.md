@@ -56,5 +56,6 @@ The output directory must exist. See the [Python API](../api.md) for the other o
 
 ## Notes
 
+- The feed does not give the file format of its samples. With `--format`, MalSearch looks it up for each entry with a hash lookup (`hash/{sha256}`), which counts against the lookup limit of the API key, hence at most 100 lookups per run by default (`--max-lookups N`). The entries beyond this limit are left out, with a warning.
 - The API answers with a download link, from which MalSearch downloads the sample.
 - MetaDefender Cloud does not store the files of an archive separately, so the downloaded file may be an archive that contains the sample. MalSearch then extracts the file that matches the hash (trying the password `infected`).

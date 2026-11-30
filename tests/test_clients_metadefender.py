@@ -129,3 +129,26 @@ class TestMetaDefender(TestCase):
             feed = list(get_samples_feed(config=self.conf))
         get.assert_called_once_with(f"{URL}/feed/infected/latest", params=None, headers={'apikey': API_KEY})
         self.assertEqual(feed, [h['sha256'].lower() for h in hashes])
+
+    def test_feed_formats(self):
+        hashes = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(4)]
+        lookups = {hashes[0]: _json({'file_info': {'file_type_category': "E", 'file_type_extension': "exe/dll",
+                                                   'file_type_description': "Windows Executable"}}),
+                   hashes[1]: _json({'file_info': {'file_type_extension': "pdf", 'file_type_description': "PDF"}}),
+                   hashes[2]: _json({'error': {'code': 404003, 'messages': ["The hash was not found"]}}, 404,
+                                    "Not Found"),
+                   hashes[3]: _json({})}
+        feed = _json({'hashes': [{'sha256': h} for h in hashes]})
+        get = lambda url, **kw: feed if url.endswith("feed/infected/latest") else lookups[url.split("/")[-1]]
+        with mock.patch("requests.get", side_effect=get) as m, self.assertLogs("malsearch", "WARNING") as logs:
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pe"])), [hashes[0]])
+        self.assertIn(mock.call(f"{URL}/hash/{hashes[0]}", params=None, headers={'apikey': API_KEY}), m.call_args_list)
+        self.assertEqual(m.call_count, 5)
+        self.assertIn("WARNING:malsearch:metadefender: left out 2 feed entries without file format", logs.output)
+        # no lookup without formats, nor beyond the maximum number of lookups
+        with mock.patch("requests.get", side_effect=get) as m:
+            self.assertEqual(list(get_samples_feed(config=self.conf)), hashes)
+        self.assertEqual(m.call_count, 1)
+        with mock.patch("requests.get", side_effect=get) as m, self.assertLogs("malsearch", "WARNING"):
+            self.assertEqual(list(get_samples_feed(config=self.conf, formats=["pdf"], max_lookups=2)), [hashes[1]])
+        self.assertEqual(m.call_count, 3)

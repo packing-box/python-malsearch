@@ -36,6 +36,7 @@ _FORMATS = {
 }
 _FORMAT_ALIASES = {a: f for f, aliases in _FORMATS.items() for a in aliases}
 _HASHTYPES_MAP = {'md5': 32, 'sha1': 40, 'sha224': 56, 'sha256': 64, 'sha384': 96, 'sha512': 128}
+_MAX_LOOKUPS = 100
 _MIN_BACKOFF = 300
 
 logger = logging.getLogger("malsearch")
@@ -52,6 +53,59 @@ def _format_tags(*values):
                 continue
             tags.update({v, v.split()[0].rstrip(",;:")})
     return tags | {_FORMAT_ALIASES[t] for t in tags if t in _FORMAT_ALIASES}
+
+
+def _magic_format(data):
+    """ Get the normalized file format of a file from its magic bytes (and, for ZIP and OLE files, from the names of the
+         files or streams they contain), or None if it is not recognized. """
+    if not isinstance(data, (bytes, bytearray)) or len(data) < 2:
+        return
+    data = bytes(data)
+    if data[:4] == b"\x7fELF":
+        return "elf"
+    if data[:2] == b"MZ":
+        return "pe"
+    if data[:4] in (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe"):
+        return "macho"
+    if data[:4] == b"\xca\xfe\xba\xbe":
+        # fat Mach-O binaries and Java classes share their magic bytes ; the former then give their (small) number of
+        #  architectures, the latter their version (45 and later)
+        return "macho" if int.from_bytes(data[4:8], "big") < 45 else "jar"
+    if data[:4] == b"dex\n":
+        return "dex"
+    if b"%PDF-" in data[:1024]:
+        return "pdf"
+    if data[:5] == b"{\\rtf":
+        return "office"
+    if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        # OLE files: Office documents have streams with plain names, unlike MSI packages, whose names are encoded
+        if any(n.encode("utf-16-le") in data for n in ["WordDocument", "Workbook", "Book", "PowerPoint Document"]):
+            return "office"
+        return
+    if data[:4] == b"PK\x03\x04":
+        import zipfile
+        from io import BytesIO
+        try:
+            with zipfile.ZipFile(BytesIO(data)) as z:
+                names = z.namelist()
+        except Exception:
+            return "archive"
+        if "AndroidManifest.xml" in names or "classes.dex" in names:
+            return "apk"
+        if any(n.startswith(("word/", "xl/", "ppt/")) for n in names):
+            return "office"
+        if "META-INF/MANIFEST.MF" in names or any(n.endswith(".class") for n in names):
+            return "jar"
+        return "archive"
+    if data[:20] == b"L\x00\x00\x00" + bytes.fromhex("0114020000000000c000000000000046"):
+        return "lnk"
+    if data.startswith((b"Rar!\x1a\x07", b"7z\xbc\xaf\x27\x1c", b"\x1f\x8b", b"BZh", b"\xfd7zXZ\x00", b"MSCF")) or \
+       data[257:262] == b"ustar" or data[0x8001:0x8006] == b"CD001":
+        return "archive"
+    if data[:2] == b"#!":
+        return "script"
+    if data[:1024].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype html", b"<html")):
+        return "html"
 
 
 def _valid_format(fmt):
@@ -83,6 +137,16 @@ def _server_message(response):
         return next(v for k in ["message", "description", "error", "detail", "result", "query_status"] if isinstance(v := data.get(k), str))
     except Exception:
         return
+
+
+def _valid_lookups(n):
+    """ Check that the given maximum number of file format lookups is a non-negative integer. """
+    try:
+        if (n := int(n)) >= 0:
+            return n
+    except (TypeError, ValueError):
+        pass
+    raise ValueError("maximum number of lookups must be a non-negative integer")
 
 
 def _valid_hash(hash, *types):
@@ -133,6 +197,8 @@ builtins.ServiceUnavailable = ServiceUnavailable
 class _Base:
     _feed_formats = False  # whether the feed of the service gives the file format of its entries
     _format_map = {}       # normalized file formats mapped to the values of the service's own file type filter
+    # a client whose feed does not give the file format of its entries may define _lookup_format(hash), returning the
+    #  file type values of a sample from another request to the service (one per entry, hence capped by max_lookups)
     
     def __init__(self, **kwargs):
         self.name = self.__class__.__name__.lower()
@@ -146,6 +212,8 @@ class _Base:
             kwargs['check_hash'] = kwargs.pop('postcheck')
         for k, v in kwargs.items():
             setattr(self, f"_{k}", v)
+        lookups = getattr(self, "_max_lookups", None)
+        self._max_lookups = _MAX_LOOKUPS if lookups is None else _valid_lookups(lookups)
     
     def _decode(self, codec):
         try:
@@ -202,8 +270,9 @@ class _Base:
     
     def _feed_supports(self, formats):
         """ Whether the feed of the service can be filtered on (at least one of) the given file formats, either because
-             it gives the file format of its entries or because the service filters on it. """
-        return self._feed_formats or any(_valid_format(f) in self._format_map for f in formats)
+             it gives (or can look up) the file format of its entries or because the service filters on it. """
+        return self._feed_formats or callable(getattr(self, "_lookup_format", None)) or \
+               any(_valid_format(f) in self._format_map for f in formats)
     
     def _format_values(self):
         """ Values of the service's own file type filter for the selected file formats, without duplicates. """
@@ -211,19 +280,36 @@ class _Base:
     
     def _filter_feed(self, entries):
         """ Yield the hashes of the feed entries, given as tuples (hash, file type values...), leaving out those whose
-             file format is not among the selected ones (formats), if any, including those with an unknown format. """
+             file format is not among the selected ones (formats), if any, including those with an unknown format. The
+             format of an entry without file type values is looked up, if the client can (_lookup_format), up to
+             max_lookups entries. """
         formats = {_valid_format(f) for f in self._formats or []}
-        unknown = 0
+        lookup = getattr(self, "_lookup_format", None) if formats else None
+        lookups, unknown, capped = 0, 0, False
         for h, *types in entries:
             if formats:
-                if len(tags := _format_tags(*types)) == 0:
+                if len(tags := _format_tags(*types)) == 0 and lookup is not None:
+                    if lookups < self._max_lookups:
+                        lookups += 1
+                        try:
+                            tags = _format_tags(*lookup(h))
+                        except HashNotFoundError:
+                            pass
+                        except ServiceUnavailable as e:
+                            # e.g. rate limit or quota reached: no more lookups
+                            logger.debug(e)
+                            lookup = None
+                    else:
+                        capped = True
+                if len(tags) == 0:
                     unknown += 1
                     continue
                 if len(tags & formats) == 0:
                     continue
             yield h
         if unknown > 0:
-            logger.warning(f"{self.name}: left out {unknown} feed entries without file format")
+            logger.warning(f"{self.name}: left out {unknown} feed entries without file format"
+                           f"{f' (file format lookups limited to {self._max_lookups})' if capped else ''}")
     
     def _save(self, filename=None):
         """ Save the downloaded content under the hash of the sample, or under the given filename, after checking that

@@ -57,6 +57,7 @@ The output directory must exist. See the [Python API](../api.md) for the other o
 ## Notes
 
 - theZoo only publishes the hashes of its archives, not of the samples inside. On first use, MalSearch downloads every archive listed in theZoo's `maldb.db` (about 420 MB, which takes several minutes) and builds an index of the sample hashes in the user cache directory (`~/.cache/malsearch/thezoo.json` on Linux). Later runs only download the archives that changed.
+- The index also stores the file format of each sample, determined from its content (magic bytes), so that `--format` filters theZoo's feed without any extra download. An index built by a former version of MalSearch, without file formats, is built again once.
 - Only the binaries are indexed (`malware/Binaries`), not the source code archives (`malware/Source`).
 - Each archive is opened with its own password (from its `.pass` file), or `infected` by default.
 - If the index cannot be updated (e.g. no network access), MalSearch uses the cached index with a warning.

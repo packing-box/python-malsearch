@@ -1,7 +1,7 @@
 # -*- coding: UTF-8 -*-
 import threading
 
-from .__common__ import _hash_type, hashtype, logger, API, HashNotFoundError, ServiceUnavailable
+from .__common__ import _hash_type, _magic_format, hashtype, logger, API, HashNotFoundError, ServiceUnavailable
 
 
 __all__ = ["TheZoo"]
@@ -45,6 +45,8 @@ class TheZoo(API):
     # public repository, hence no API key and no key to reject
     _requires_key = False
     _invalid_key = lambda s, r: False
+    # the file formats of the samples are determined from their content while indexing
+    _feed_formats = True
     _index_lock = threading.Lock()
     _samples = None
 
@@ -84,8 +86,9 @@ class TheZoo(API):
                     with open(f"{path}.tmp", 'w') as f:
                         json.dump(archives, f)
                     os.replace(f"{path}.tmp", path)
-                TheZoo._samples = {h: (zip_path, a['password']) for zip_path, a in archives.items()
-                                   for s in a['samples'] for h in s}
+                # each sample is given as its hashes followed by its file format
+                TheZoo._samples = {h: (zip_path, a['password'], s[len(_HASHES)]) for zip_path, a in archives.items()
+                                   for s in a['samples'] for h in s[:len(_HASHES)]}
         return TheZoo._samples
 
     def _update(self, cache):
@@ -113,7 +116,9 @@ class TheZoo(API):
             pwd = next((i['path'] for i in items if i['path'].endswith(".pass")), None)
             for i in items:
                 if i['path'].endswith(".zip"):
-                    if (a := cache.get(i['path'])) and a['sha'] == i['sha']:
+                    # archives indexed before the file formats were stored are indexed again
+                    if (a := cache.get(i['path'])) and a['sha'] == i['sha'] and \
+                       all(len(s) == len(_HASHES) + 1 for s in a['samples']):
                         archives[i['path']] = a
                     else:
                         todo.append((i, pwd))
@@ -130,7 +135,8 @@ class TheZoo(API):
                 logger.debug(f"{self.name}: cannot index {item['path']} ({e})")
                 return
             try:
-                samples = [[hashlib.new(t, data).hexdigest() for t in _HASHES] for _, data in _members(content, password)]
+                samples = [[hashlib.new(t, data).hexdigest() for t in _HASHES] + [_magic_format(data)]
+                           for _, data in _members(content, password)]
             except Exception as e:
                 # unreadable archive (e.g. a RAR named .zip), cached as empty until it changes
                 logger.debug(f"{self.name}: cannot index {item['path']} ({e})")
@@ -144,7 +150,7 @@ class TheZoo(API):
         return archives
 
     def get_malware_feed(self):
-        yield from self._filter_feed((h, ) for h in {h for h in self._index() if len(h) == 64})
+        yield from self._filter_feed((h, fmt) for h, (_, _, fmt) in self._index().items() if len(h) == 64)
 
     @hashtype(*_HASHES)
     def get_file_by_hash(self, hash):
@@ -152,7 +158,7 @@ class TheZoo(API):
         from urllib.parse import quote
         if (entry := self._index().get(hash)) is None:
             raise HashNotFoundError(hash, self.__class__.__name__)
-        zip_path, password = entry
+        zip_path, password, _ = entry
         self._get(quote(zip_path))
         for _, data in _members(self.content, password):
             if hashlib.new(_hash_type(hash), data).hexdigest() == hash:
