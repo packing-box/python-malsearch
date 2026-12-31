@@ -8,6 +8,34 @@ pip install malsearch
 
 This installs the `malsearch` command and the `malsearch` Python package.
 
+To only use the command, you can install it in its own environment with [`pipx`](https://pipx.pypa.io):
+
+```sh
+pipx install malsearch
+```
+
+To use the Python package, a virtual environment keeps its dependencies apart from those of your system:
+
+```sh
+python3 -m venv venv
+source venv/bin/activate
+pip install malsearch
+```
+
+Check the installation by displaying the help message, which also gives the installed version:
+
+```sh
+malsearch --help
+```
+
+## Upgrading
+
+The services change their APIs from time to time, so keep MalSearch up to date:
+
+```sh
+pip install --upgrade malsearch
+```
+
 ## Optional dependencies
 
 | Package | Used for |

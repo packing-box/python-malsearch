@@ -2,7 +2,16 @@
 
 MalSearch can be used in two ways from Python: through high-level functions that use your [configuration file](configuration.md), like the command line, or through a single client.
 
-Unlike the command line, the Python API does not create the output directory, so make sure it exists first.
+| You want to... | Use |
+|:--|:--|
+| download many samples from any service | [`download_samples`](#download_samples) |
+| download one sample and know where it came from | [`download_sample`](#download_sample) |
+| get recent hashes | [`get_samples_feed`](#get_samples_feed) |
+| query one given service, handle its errors yourself, or do without a configuration file | a [client](#clients) |
+
+Unlike the command line, the Python API does not create the output directory, so make sure it exists first. Otherwise, the samples are not saved: MalSearch logs the error but does not raise it.
+
+See [Examples](examples.md) for complete scripts.
 
 ## High-level functions
 
@@ -12,7 +21,7 @@ Unlike the command line, the Python API does not create the output directory, so
 download_samples(*hashes, max_workers=3 * cpu_count(), check_hash=True, config=None, **kwargs)
 ```
 
-Downloads the given samples in parallel, trying the configured clients in turn for each hash.
+Downloads the given samples in parallel, trying the configured clients in turn for each hash. It returns nothing: use `download_sample` to know which client found a sample, or check which files exist in the output directory.
 
 ```python
 import os
@@ -30,7 +39,7 @@ download_samples("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99b
 download_sample(hash, config=None, check_hash=True, **kwargs)
 ```
 
-Downloads a single sample. It returns the client that found the sample, whose `content` attribute holds the sample, or `None` if no client found it (or if the sample already exists in the output directory).
+Downloads a single sample. It returns the client that found the sample, whose `content` attribute holds the sample, or `None` if no client found it (or if the sample already exists in the output directory, unless `overwrite=True`). Give the hash in lowercase; `download_samples` converts it itself.
 
 ```python
 from malsearch import download_sample
@@ -71,7 +80,7 @@ hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe"], n=10)
 
 | Argument | Description |
 |:--|:--|
-| `config` | path to the [configuration file](configuration.md) (**required**: without it, MalSearch logs an error and does nothing) |
+| `config` | path to the [configuration file](configuration.md) (**required**: without it, MalSearch logs an error and returns `None`, including for `get_samples_feed`; if the file does not exist, a `ValueError` is raised) |
 | `output_dir` | output directory (default: current directory) |
 | `select` | list of the names of the clients to use (default: all the configured ones) |
 | `skip` | list of the names of the clients not to use |
@@ -140,7 +149,22 @@ except ServiceUnavailable as e:
     print(e)
 ```
 
-The high-level functions catch these errors and try the next client.
+The high-level functions catch these errors and try the next client. You can do the same with your own list of clients, for instance to read the API keys from environment variables instead of a configuration file:
+
+```python
+import os
+from malsearch import MalShare, MalwareBazaar
+from malsearch.clients.__common__ import HashMismatchError, HashNotFoundError, ServiceUnavailable
+
+def fetch(sha256, output_dir="samples"):
+    for cls, var in [(MalwareBazaar, "MALWAREBAZAAR_KEY"), (MalShare, "MALSHARE_KEY")]:
+        client = cls(api_key=os.environ.get(var), output_dir=output_dir)
+        try:
+            client.get_file_by_hash(sha256)
+            return client.content
+        except (HashMismatchError, HashNotFoundError, ServiceUnavailable) as e:
+            print(f"{client.name}: {e}")
+```
 
 ## Logging
 

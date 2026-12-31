@@ -2,10 +2,41 @@
 
 MalSearch is a Python library and command-line tool that downloads malware samples by hash from multiple malware databases, through their APIs. For each hash, it tries the configured services in turn until one of them returns the sample. Some services also provide a feed of recent sample hashes, which MalSearch can download in one go.
 
-```sh
-$ pip install malsearch
-$ malsearch 2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9 -o samples
-```
+## Quick start
+
+1. Install MalSearch:
+
+    ```sh
+    pip install malsearch
+    ```
+
+2. Get an API key from at least one service. For instance, abuse.ch provides a [free key](https://auth.abuse.ch/) that works for both Malware Bazaar and URLhaus. Add it for each of them; the key is asked without being displayed:
+
+    ```sh
+    malsearch add-key malwarebazaar
+    malsearch add-key urlhaus
+    ```
+
+3. Download a sample by its hash:
+
+    ```console
+    $ malsearch 2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9 -o samples
+    INFO:malsearch:found 2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9 on MalwareBazaar !
+    ```
+
+    The sample is saved as `samples/2037f9b7...`. If no service has it, MalSearch displays `could not find <hash>` instead.
+
+4. Or download recent samples, without knowing any hash:
+
+    ```sh
+    malsearch -m -n 10 --format pe -o samples
+    ```
+
+## When to use it
+
+- **You have hashes** from a report, a rule or a dataset, and you need the files. MalSearch asks each service in turn, so you do not have to know which one has them.
+- **You need recent samples**, for instance to build a dataset or to test a detection rule. MalSearch collects them from the feeds, by [file format](api.md#file-formats) if needed.
+- **You are writing a tool** that needs samples. The [Python API](api.md) handles the authentication, archives, rate limits and errors of each service.
 
 ## Supported services
 
@@ -37,9 +68,11 @@ A service is only asked for the hash types it supports. Some services require a 
 
 - [Installation](installation.md) and [Configuration](configuration.md): install MalSearch and set up your API keys.
 - [Command line](cli/malsearch.md): download samples with the `malsearch` tool.
+- [Examples](examples.md): complete tasks, such as downloading the samples of a report or collecting samples every day.
 - [Clients](clients/index.md): requirements and usage examples for each service.
 - [Python API](api.md): use MalSearch from your own code.
 - [How it works](internals.md): client selection, rate limits, caching and how samples are saved.
+- [Troubleshooting](troubleshooting.md): error messages and their solutions.
 
 !!! warning "Handle with care"
 

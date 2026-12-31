@@ -21,7 +21,7 @@ In the [configuration file](../configuration.md):
 
 ```ini
 [API keys]
-koodous = YOUR-KEY
+koodous = YOUR-TOKEN
 ```
 
 ## Command line

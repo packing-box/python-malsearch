@@ -79,6 +79,29 @@ def _valid_conf(path):
     return conf
 
 
+def _set_api_key(config, name, key):
+    """ Set the API key of a client in the configuration file, only readable and writable by its owner.
+    
+    :param config: ConfigParser instance, with the path of the configuration file as its attribute "path"
+    :param name:   client name, as in the configuration file
+    :param key:    API key (empty for the clients that do not need one)
+    """
+    import datetime as dt
+    import os
+    if not config.has_section("API keys"):
+        config.add_section("API keys")
+    config['API keys'][name] = key.replace("%", "%%")  # "%" is special for ConfigParser
+    # the client may have been disabled because of its former key ; keep it disabled if the user did it (not a date)
+    try:
+        dt.datetime.strptime(config.get("Disabled", name, raw=True, fallback=""), "%d/%m/%Y %H:%M:%S")
+        config.remove_option("Disabled", name)
+    except ValueError:
+        pass
+    with open(config.path, 'w', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        os.chmod(config.path, 0o600)  # also applies to an existing file, before writing the key
+        config.write(f)
+
+
 def _valid_number(n):
     """ Check that the given number of hashes is a positive integer. """
     try:

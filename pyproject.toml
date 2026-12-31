@@ -53,6 +53,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
+  "argcomplete>=3.0",
   "pyzipper",
   "requests-cache>=1.2.1",
   "requests>=2.32.2",  # SNYK-PYTHON-REQUESTS-6928867

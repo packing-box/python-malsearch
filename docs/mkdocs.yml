@@ -12,6 +12,7 @@ nav:
   - Configuration: configuration.md
   - Command-line tool:
       - malsearch: cli/malsearch.md
+  - Examples: examples.md
   - Clients:
       - Overview: clients/index.md
       - AndroZoo: clients/androzoo.md
@@ -35,6 +36,7 @@ nav:
       - VirusTotal: clients/virustotal.md
   - Python API: api.md
   - How it works: internals.md
+  - Troubleshooting: troubleshooting.md
   - Contributing: contributing.md
 extra:
   generator: false

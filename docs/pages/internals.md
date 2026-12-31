@@ -9,7 +9,15 @@ For each hash, MalSearch:
 3. skips the clients that do not support the hash type (e.g. an MD5 hash is not sent to a SHA256-only service);
 4. stops at the first client that returns the sample, and saves it under its hash; a client whose content does not match the hash does not count (see below).
 
-If no client returns the sample, MalSearch logs a warning. Several hashes are downloaded in parallel (3 threads per CPU by default).
+If no client returns the sample, MalSearch logs a warning. For instance, with `malpedia`, `triage` and `virustotal` configured in this order, a SHA1 hash is handled as follows:
+
+| Client | What happens |
+|:--|:--|
+| `malpedia` | skipped without any request, as it only supports MD5 and SHA256 |
+| `triage` | queried, but does not know the sample |
+| `virustotal` | queried, returns the sample, which is checked and saved |
+
+Several hashes are downloaded in parallel (3 threads per CPU by default).
 
 ## Saving a sample
 

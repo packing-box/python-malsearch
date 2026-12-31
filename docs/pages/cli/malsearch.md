@@ -28,6 +28,53 @@ malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [--max-lookups 
 
 The hashes from the arguments, from `-f` and from `-m` are combined. `--select`, `--skip` and `--format` take all the values that follow them: put the hashes **before** them. `--select` and `--skip` cannot be used together.
 
+```sh
+malsearch <sha256> --select malshare     # correct
+malsearch --select malshare <sha256>     # wrong: the hash is taken for a client name
+```
+
+The file given to `-f` must contain one hash per line and nothing else: `malsearch` rejects a file with blank lines or comments. The hashes can be of different types:
+
+```text
+2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9
+44d88612fea8a8f36de82e1278abb02f
+```
+
+## Adding an API key
+
+`malsearch add-key` sets the API key of a service in the [configuration file](../configuration.md), without having to edit it:
+
+```console
+$ malsearch add-key virustotal
+API key for virustotal (not displayed): 
+virustotal API key saved in /home/user/.malsearch.conf
+```
+
+```sh
+malsearch add-key [CLIENT] [-c CONFIG]
+```
+
+- The key is typed or pasted at a prompt that does not display it. It cannot be given as an argument, so it ends up neither in your shell history nor in the list of processes.
+- Without `CLIENT`, the command lists the client names and asks for one, with completion on <kbd>Tab</kbd> (not on Windows).
+- The configuration file is created if needed, and its permissions are set to `600`. The key itself is stored unencrypted.
+- If the service already has a key, the command asks before replacing it. If MalSearch had temporarily disabled the client, the client is enabled again.
+- [SOREL-20M](../clients/sorel20m.md) and [theZoo](../clients/thezoo.md) need no key: the command only adds them to the file.
+
+## Shell completion
+
+The client names of `add-key`, `--select` and `--skip`, the formats of `--format` and the option names can be completed with <kbd>Tab</kbd>. For Bash, add this line to `~/.bashrc` (for Zsh, to `~/.zshrc`, after `compinit`), then open a new terminal:
+
+```sh
+eval "$(register-python-argcomplete malsearch)"
+```
+
+```console
+$ malsearch add-key virus<Tab><Tab>
+virusshare  virustotal
+```
+
+`register-python-argcomplete` comes with [`argcomplete`](https://kislyuk.github.io/argcomplete/), which is installed with MalSearch. If you installed MalSearch with `pipx`, run `pipx install argcomplete` to get this command. Its documentation covers the other shells.
+
 ## Examples
 
 Download a sample to the current directory:
@@ -84,7 +131,7 @@ Use another configuration file and show what happens:
 malsearch -f hashes.txt -c ~/work/malsearch.conf -o samples -v
 ```
 
-See each [client's page](../clients/index.md) for more examples.
+See [Examples](../examples.md) for complete tasks, and each [client's page](../clients/index.md) for examples specific to a service.
 
 ## Output
 
@@ -92,3 +139,22 @@ See each [client's page](../clients/index.md) for more examples.
 - A sample that already exists in the output directory is skipped.
 - Several hashes are downloaded in parallel, with a progress bar if [`tqdm`](https://pypi.org/project/tqdm/) is installed.
 - MalSearch logs which service returned each sample, and warns about the hashes that no service could provide.
+
+For instance, with three hashes of which one was downloaded before and one is unknown to MalShare (hashes shortened here):
+
+```console
+$ malsearch -f hashes.txt -o samples --select malshare
+INFO:malsearch:'samples/76399679...' already exists
+WARNING:malsearch:could not find 594e519a...
+INFO:malsearch:found a4f7a1cb... on MalShare !
+```
+
+## Exit code
+
+| Code | Meaning |
+|:--|:--|
+| `0` | the command ran to its end, **even if some samples were not found** |
+| `1` | unexpected error (e.g. no `API keys` section in the configuration file) |
+| `2` | invalid arguments, hash, list of hashes or configuration file; nothing was downloaded |
+
+In a script, check that the expected files exist rather than the exit code: see how to [list the missing samples](../examples.md#list-the-samples-that-were-not-found). For the error messages, see [Troubleshooting](../troubleshooting.md).
