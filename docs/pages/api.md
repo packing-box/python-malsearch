@@ -109,7 +109,7 @@ client.get_file_by_hash("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04d
 
 | Argument | Description |
 |:--|:--|
-| `api_key` | API key (or token) of the service; not needed for [SOREL-20M](clients/sorel20m.md) and [theZoo](clients/thezoo.md) |
+| `api_key` | API key (or token) of the service; not needed for [InQuest](clients/inquest.md), [Malware Museum](clients/malwaremuseum.md), [SOREL-20M](clients/sorel20m.md), [theZoo](clients/thezoo.md) and [VirusSign](clients/virussign.md) |
 | `output_dir` | output directory (default: `./`) |
 | `unpacked` | also download the unpacked files ([VirusTotal](clients/virustotal.md), [UnpacMe](clients/unpacme.md)) |
 | `error` | log decoding, extraction and saving failures as errors instead of debug messages (default: `False`) |

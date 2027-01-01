@@ -1,7 +1,8 @@
 # -*- coding: UTF-8 -*-
 import threading
 
-from .__common__ import _hash_type, _magic_format, hashtype, logger, API, HashNotFoundError, ServiceUnavailable
+from .__common__ import _cache_file, _hash_type, _magic_format, hashtype, logger, API, HashNotFoundError, \
+                        ServiceUnavailable
 
 
 __all__ = ["TheZoo"]
@@ -9,16 +10,6 @@ __all__ = ["TheZoo"]
 _DEFAULT_PASSWORD = "infected"
 _HASHES = ["md5", "sha1", "sha256"]
 _TREE = "https://api.github.com/repos/ytisf/theZoo/git/trees/master"
-
-
-def _cache_file():
-    from os.path import join
-    try:
-        from platformdirs import user_cache_dir
-        return join(user_cache_dir("malsearch"), "thezoo.json")
-    except ImportError:
-        from os.path import expanduser
-        return join(expanduser("~/.cache/malsearch"), "thezoo.json")
 
 
 def _members(content, password):
@@ -50,16 +41,6 @@ class TheZoo(API):
     _index_lock = threading.Lock()
     _samples = None
 
-    def _fetch(self, url, **kwargs):
-        """ Thread-safe GET, as the index is built in parallel while _get stores its result in the instance. """
-        from requests import exceptions, get
-        try:
-            r = get(url, **kwargs)
-            r.raise_for_status()
-        except exceptions.RequestException as e:
-            raise ServiceUnavailable(self.__class__.__name__, e.__class__.__name__)
-        return r
-
     def _index(self):
         """ Map the hashes of the samples to their archives. theZoo only publishes the hashes of its archives, hence
              the samples are hashed from the content of the archives listed in maldb.db, then cached locally per
@@ -68,7 +49,7 @@ class TheZoo(API):
             if TheZoo._samples is None:
                 import json
                 import os
-                path = _cache_file()
+                path = _cache_file("thezoo.json")
                 try:
                     with open(path) as f:
                         cache = json.load(f)

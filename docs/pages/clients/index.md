@@ -6,7 +6,9 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 |:--|:--|:--|:--|:--:|:--:|
 | [AndroZoo](androzoo.md) | `androzoo` | `AndroZoo` | SHA256 | | |
 | [ANY.RUN](anyrun.md) | `anyrun` | `AnyRun` | MD5, SHA1, SHA256 | | |
+| [Contagio](contagio.md) | `contagio` | `Contagio` | MD5, SHA1, SHA256 | ✓ | |
 | [Hybrid Analysis](hybridanalysis.md) | `hybridanalysis` | `HybridAnalysis` | SHA256 | ✓ | |
+| [InQuest](inquest.md) | `inquest` | `InQuest` | MD5, SHA1, SHA256 | ✓ | |
 | [Joe Sandbox](joesandbox.md) | `joesandbox` | `JoeSandbox` | MD5, SHA1, SHA256 | | |
 | [Koodous](koodous.md) | `koodous` | `Koodous` | SHA256 | | |
 | [Maldatabase](maldatabase.md) | `maldatabase` | `Maldatabase` | | ✓ | |
@@ -14,6 +16,7 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 | [MalShare](malshare.md) | `malshare` | `MalShare` | MD5, SHA1, SHA256 | ✓ | |
 | [Malware Bazaar](malwarebazaar.md) | `malwarebazaar` | `MalwareBazaar` | MD5, SHA1, SHA256 | ✓ | |
 | [Malware-Feed](malwarefeed.md) | `malwarefeed` | `MalwareFeed` | SHA256 | ✓ | |
+| [Malware Museum](malwaremuseum.md) | `malwaremuseum` | `MalwareMuseum` | MD5, SHA1, SHA256 | ✓ | |
 | [MetaDefender](metadefender.md) | `metadefender` | `MetaDefender` | MD5, SHA1, SHA256 | ✓ | |
 | [PolySwarm](polyswarm.md) | `polyswarm` | `PolySwarm` | MD5, SHA1, SHA256 | | |
 | [SOREL-20M](sorel20m.md) | `sorel20m` | `Sorel20M` | SHA256 | | |
@@ -22,7 +25,9 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 | [UnpacMe](unpacme.md) | `unpacme` | `UnpacMe` | SHA256 | ✓ | ✓ |
 | [URLhaus](urlhaus.md) | `urlhaus` | `URLhaus` | SHA256 | ✓ | |
 | [VirusShare](virusshare.md) | `virusshare` | `VirusShare` | all six | | |
+| [VirusSign](virussign.md) | `virussign` | `VirusSign` | MD5 | ✓ | |
 | [VirusTotal](virustotal.md) | `virustotal` | `VirusTotal` | MD5, SHA1, SHA256 | | ✓ |
+| [VXVault](vxvault.md) | `vxvault` | `VXVault` | MD5 | ✓ | |
 
 The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples. MalSearch also determines the file format of theZoo's samples from their content, and looks up that of MetaDefender's samples, one request per sample: see `--format` and [File formats](../api.md#file-formats).
 

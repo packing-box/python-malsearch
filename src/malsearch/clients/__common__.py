@@ -1,9 +1,14 @@
 # -*- coding: UTF-8 -*-
 import builtins
+import io
 import logging
+import threading
 
 
 __all__ = ["API", "Web"]
+
+# files of malware repositories that are named after a sample without being that sample
+_DERIVED_FILES = (".formatted", ".json", ".macrosheet", ".pcap", ".related", ".report")
 
 # file formats with the values (file types, extensions, first words of libmagic descriptions, MIME types) the services
 #  use for them
@@ -40,6 +45,27 @@ _MAX_LOOKUPS = 100
 _MIN_BACKOFF = 300
 
 logger = logging.getLogger("malsearch")
+
+
+def _cache_file(name):
+    """ Get the path of the given file in the user cache directory. """
+    from os.path import expanduser, join
+    try:
+        from platformdirs import user_cache_dir
+        return join(user_cache_dir("malsearch"), name)
+    except ImportError:
+        return join(expanduser("~/.cache/malsearch"), name)
+
+
+def _filename_hashes(path, *types):
+    """ Get the hashes (of the given types) that the name of a file contains, unless the file is only derived from the
+         sample with this hash (e.g. a report). """
+    import re
+    name = path.split("/")[-1].lower()
+    if name.endswith(_DERIVED_FILES):
+        return []
+    pattern = "|".join(f"[0-9a-f]{{{_HASHTYPES_MAP[t]}}}" for t in types)
+    return re.findall(f"(?<![0-9a-f])(?:{pattern})(?![0-9a-f])", name)
 
 
 def _format_tags(*values):
@@ -390,9 +416,27 @@ class API(_Base):
             logger.warning(f"{self.name} {reason} and was disabled until {until:%d/%m/%Y %H:%M:%S}{hint}")
         raise ServiceUnavailable(self.__class__.__name__, reason)
     
-    def __request(self, path, **kwargs):
+    def _fetch(self, url, **kwargs):
+        """ Thread-safe GET on a full URL, for building an index in parallel, as _get stores its result in the instance.
+             The API key is not sent. """
+        from requests import exceptions, get
+        self._ready()
+        try:
+            r = get(url, **kwargs)
+            r.raise_for_status()
+        except exceptions.RequestException as e:
+            # do not give the exception itself as its message may contain the URL
+            raise ServiceUnavailable(self.__class__.__name__, e.__class__.__name__)
+        return r
+    
+    def _github_tree(self, repo):
+        """ List the files of a GitHub repository. """
+        r = self._fetch(f"https://api.github.com/repos/{repo}/git/trees/HEAD", params={'recursive': 1})
+        return [i for i in r.json()['tree'] if i['type'] == "blob"]
+    
+    def _ready(self):
+        """ Check that the client has its API key, if it needs one, and that it is not disabled. """
         import datetime as dt
-        from requests import exceptions, get, post
         if getattr(self, "_requires_key", True) and not getattr(self, "_api_key", None):
             if self.name not in API._missing_key:
                 API._missing_key.add(self.name)
@@ -400,6 +444,10 @@ class API(_Base):
             raise ServiceUnavailable(self.__class__.__name__, "no API key")
         if (until := API._disabled.get(self.name)) and until > dt.datetime.now():
             raise ServiceUnavailable(self.__class__.__name__, f"disabled until {until:%d/%m/%Y %H:%M:%S}")
+    
+    def __request(self, path, **kwargs):
+        from requests import exceptions, get, post
+        self._ready()
         if not getattr(self, "_pre_condition", lambda: True)():
             raise HashNotFoundError(self.hash, self.__class__.__name__)
         for i in ["headers", "params"]:
@@ -473,6 +521,124 @@ class API(_Base):
         """
         self.__request(path, data=data, json=json, headers=headers)
         return self
+
+
+class _RemoteFile(io.RawIOBase):
+    """ Read-only file on a web server, read with range requests, e.g. for listing a ZIP archive or getting one of its
+         files without downloading it entirely. """
+    def __init__(self, client, url, size):
+        self._client, self._url, self._size, self._pos = client, url, size, 0
+    
+    def readable(self):
+        return True
+    
+    def readinto(self, buffer):
+        if (n := min(len(buffer), self._size - self._pos)) <= 0:
+            return 0
+        # do not keep parts of files in the requests cache, as it does not tell them apart
+        r = self._client._fetch(self._url, headers={'Range': f"bytes={self._pos}-{self._pos+n-1}",
+                                                    'Cache-Control': "no-store"})
+        if r.status_code != 206 or len(r.content) != n:
+            raise ServiceUnavailable(self._client.__class__.__name__, "unexpected partial content")
+        buffer[:n] = r.content
+        self._pos += n
+        return n
+    
+    def seek(self, offset, whence=io.SEEK_SET):
+        self._pos = max(0, offset + {io.SEEK_SET: 0, io.SEEK_CUR: self._pos, io.SEEK_END: self._size}[whence])
+        return self._pos
+    
+    def seekable(self):
+        return True
+    
+    def tell(self):
+        return self._pos
+
+
+class Archives(API):
+    """ Base class for the clients of static file collections without an API for searching hashes. The hashes are indexed
+         on first use, then cached locally per archive so that only new or changed archives are indexed again. """
+    _requires_key = False
+    _invalid_key = lambda s, r: False
+    
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        cls._index_lock, cls._samples = threading.Lock(), None
+    
+    def _list_archives(self):
+        """ Get the archives of the collection as a dictionary of their versions (any JSON value that changes along with
+             the archive). """
+        raise NotImplementedError
+    
+    def _list_samples(self, archive, version):
+        """ Get the samples of an archive as a dictionary of their locations per hash. """
+        raise NotImplementedError
+    
+    def _index(self):
+        """ Map the hashes of the samples to their archives and their locations in these. """
+        cls = self.__class__
+        with cls._index_lock:
+            if cls._samples is None:
+                import json
+                import os
+                path = _cache_file(f"{self.name}.json")
+                try:
+                    with open(path) as f:
+                        cache = json.load(f)
+                except (OSError, ValueError):
+                    cache = {}
+                try:
+                    index = self._update(cache)
+                except ServiceUnavailable as e:
+                    if not cache:
+                        raise
+                    logger.warning(f"{self.name}: cannot update the index ({e}), hence using the cached one")
+                    index = cache
+                else:
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(f"{path}.tmp", 'w') as f:
+                        json.dump(index, f)
+                    os.replace(f"{path}.tmp", path)
+                cls._samples = {h: (archive, a['version'], location) for archive, a in index.items()
+                                for h, location in a['samples'].items()}
+        return cls._samples
+    
+    def _update(self, cache):
+        from concurrent.futures import ThreadPoolExecutor
+        archives = self._list_archives()
+        index = {a: cache[a] for a, version in archives.items() if a in cache and cache[a]['version'] == version}
+        
+        def _samples(archive):
+            try:
+                samples = self._list_samples(archive, archives[archive])
+            except ServiceUnavailable as e:
+                # not cached, hence retried on the next run
+                logger.debug(f"{self.name}: cannot index {archive} ({e})")
+                return
+            except Exception as e:
+                # unreadable archive, cached as empty until it changes
+                logger.debug(f"{self.name}: cannot index {archive} ({e})")
+                samples = {}
+            return archive, {'version': archives[archive], 'samples': samples}
+        
+        if todo := [a for a in archives if a not in index]:
+            logger.info(f"{self.name}: indexing {len(todo)} archive(s), this may take a while...")
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                index.update(r for r in executor.map(_samples, todo) if r is not None)
+        return index
+    
+    def _locate(self, hash):
+        """ Get the archive of a sample, the version of this archive and the location of the sample in it. """
+        self.hash = hash.lower()
+        if (entry := self._index().get(self.hash)) is None:
+            raise HashNotFoundError(self.hash, self.__class__.__name__)
+        return entry
+    
+    def _open(self, url, size, buffer_size=1 << 16):
+        """ Open a remote ZIP archive without downloading it entirely. """
+        from pyzipper import AESZipFile
+        # AESZipFile also reads regular archives
+        return AESZipFile(io.BufferedReader(_RemoteFile(self, url, size), buffer_size))
 
 
 class Web(_Base):

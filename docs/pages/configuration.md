@@ -42,7 +42,9 @@ Each key is set in the `API keys` section, under the client's name in configurat
 [API keys]
 androzoo = YOUR-KEY
 anyrun = YOUR-KEY
+contagio = YOUR-PASSWORD-SCHEME
 hybridanalysis = YOUR-KEY
+inquest =
 joesandbox = YOUR-KEY
 koodous = YOUR-TOKEN
 maldatabase = YOUR-KEY
@@ -50,6 +52,7 @@ malpedia = YOUR-KEY
 malshare = YOUR-KEY
 malwarebazaar = YOUR-KEY
 malwarefeed = YOUR-GITHUB-TOKEN
+malwaremuseum =
 metadefender = YOUR-KEY
 polyswarm = YOUR-KEY
 sorel20m =
@@ -58,11 +61,13 @@ triage = YOUR-KEY
 unpacme = YOUR-KEY
 urlhaus = YOUR-KEY
 virusshare = YOUR-KEY
+virussign =
 virustotal = YOUR-KEY
+vxvault = USERNAME:PASSWORD
 ```
 
 - Only the clients listed in this section are used. Leave out the services you have no account for.
-- [SOREL-20M](clients/sorel20m.md) and [theZoo](clients/thezoo.md) need no key: list them with an empty value to use them.
+- [InQuest](clients/inquest.md), [Malware Museum](clients/malwaremuseum.md), [SOREL-20M](clients/sorel20m.md), [theZoo](clients/thezoo.md) and [VirusSign](clients/virussign.md) need no key: list them with an empty value to use them.
 - The clients are tried **in the order of this section**, so put first the services you want to query first (e.g. those with the highest limits).
 - A client named with `--select` but missing from this section is still tried, and MalSearch warns that its API key is missing.
 

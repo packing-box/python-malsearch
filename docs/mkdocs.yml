@@ -17,7 +17,9 @@ nav:
       - Overview: clients/index.md
       - AndroZoo: clients/androzoo.md
       - ANY.RUN: clients/anyrun.md
+      - Contagio: clients/contagio.md
       - Hybrid Analysis: clients/hybridanalysis.md
+      - InQuest: clients/inquest.md
       - Joe Sandbox: clients/joesandbox.md
       - Koodous: clients/koodous.md
       - Maldatabase: clients/maldatabase.md
@@ -25,6 +27,7 @@ nav:
       - MalShare: clients/malshare.md
       - Malware Bazaar: clients/malwarebazaar.md
       - Malware-Feed: clients/malwarefeed.md
+      - Malware Museum: clients/malwaremuseum.md
       - MetaDefender: clients/metadefender.md
       - PolySwarm: clients/polyswarm.md
       - SOREL-20M: clients/sorel20m.md
@@ -33,7 +36,9 @@ nav:
       - UnpacMe: clients/unpacme.md
       - URLhaus: clients/urlhaus.md
       - VirusShare: clients/virusshare.md
+      - VirusSign: clients/virussign.md
       - VirusTotal: clients/virustotal.md
+      - VXVault: clients/vxvault.md
   - Python API: api.md
   - How it works: internals.md
   - Troubleshooting: troubleshooting.md

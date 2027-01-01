@@ -25,7 +25,7 @@ $ pip install pytest pytest-cov
 $ pytest --cov=malsearch
 ```
 
-pytest and coverage are configured in `pyproject.toml`. CI (`.github/workflows/python-package.yml`) runs the tests on Python 3.10 to 3.13 and publishes the coverage badge to the `coverage-badge` branch.
+pytest and coverage are configured in `pyproject.toml`. CI (`.github/workflows/python-package.yml`) runs the tests on Python 3.10 to 3.14 and publishes the coverage badge to the `coverage-badge` branch.
 
 ## Adding a client
 
@@ -64,6 +64,7 @@ class Example(API):
 | `_requires_key = False` | for a service without API key |
 | `_invalid_key` | tells from a response whether the service rejected the key, which disables the client (default: status `403`) |
 | `_get`, `_post` | send a request to a path relative to `url`; the answer is in `self.content` and, if it is a JSON object or list, in `self.json`. Errors such as `404` and `429` are already handled |
+| `Archives` | base class to use instead of `API` for a static collection of archives without an API for searching hashes: define `_list_archives` and `_list_samples`, then call `_locate(hash)` to get the location of a sample from the cached index (see `virussign.py`) |
 | `@hashtype(...)` | the hash types that the service supports; the other ones are refused without any request |
 | `_extract(password)` | gets the file that matches the hash if the content is a ZIP archive |
 | `_save()` | checks the content against the hash, then writes it to the output directory |

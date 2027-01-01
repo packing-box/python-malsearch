@@ -13,7 +13,7 @@ from requests import exceptions, Response
 from tempfile import TemporaryDirectory
 from unittest import mock, TestCase
 
-from malsearch.clients.__common__ import HashMismatchError, HashNotFoundError, ServiceUnavailable, \
+from malsearch.clients.__common__ import _cache_file, _filename_hashes, HashMismatchError, HashNotFoundError, ServiceUnavailable, \
                                         _format_tags, _magic_format, _valid_format, _valid_lookups, _hash_type, _server_message, _valid_hash, hashtype, _Base, API, Web
 
 
@@ -494,3 +494,21 @@ class TestWeb(TestCase):
             bs4.BeautifulSoup.assert_called_once_with(b"<html></html>", "html.parser")
             with mock.patch("requests.get", return_value=_response(b"", 500, "Internal Server Error")):
                 self.assertIsNone(Web()._get("https://example.com"))
+
+
+class TestFunctions(TestCase):
+    def test_cache_file(self):
+        with mock.patch.dict(sys.modules, {'platformdirs': mock.Mock(user_cache_dir=lambda n: f"/cache/{n}")}):
+            self.assertEqual(_cache_file("test.json"), "/cache/malsearch/test.json")
+        with mock.patch.dict(sys.modules, {'platformdirs': None}):
+            self.assertEqual(_cache_file("test.json"), os.path.expanduser("~/.cache/malsearch/test.json"))
+
+    def test_filename_hashes(self):
+        md5, sha256 = "0123456789abcdef" * 2, "0123456789abcdef" * 4
+        for name in [md5, md5.upper(), f"virussign.com_{md5}.vir", f"doc-{md5}", f"{md5}_im_sample"]:
+            self.assertEqual(_filename_hashes(f"folder/{name}", "md5"), [md5])
+        # only the given hash types, in the name of the file only, and no files derived from a sample
+        for path in [f"folder/{sha256}", f"{md5}/readme", f"{md5}.report", f"{md5}.macrosheet", "sample.exe"]:
+            self.assertEqual(_filename_hashes(path, "md5"), [])
+        self.assertEqual(_filename_hashes(f"{sha256}.doc", "md5", "sha256"), [sha256])
+

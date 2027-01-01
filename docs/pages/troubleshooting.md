@@ -54,7 +54,7 @@ To fix a key, run [`malsearch add-key <client>`](cli/malsearch.md#adding-an-api-
 | Message | Meaning |
 |:--|:--|
 | `is not known to <service>` | The service does not have this sample. This answer may come from the [cache](internals.md#requests-cache), for up to one day: use `--disable-cache` to ask again. |
-| `hash type not supported` | The service cannot search for this type of hash. Use the SHA256 if you have it: every service that provides downloads accepts it. |
+| `hash type not supported` | The service cannot search for this type of hash. Use the SHA256 if you have it: every service that provides downloads accepts it, except [VirusSign](clients/virussign.md) and [VXVault](clients/vxvault.md), which only accept the MD5. |
 | `seems to be currently unavailable (...)` | The service failed, has no API key or is disabled. The reason is in brackets. |
 | `served content that does not match <hash>` | The downloaded file is not the requested sample, so it was not saved. To save it anyway, use `--no-check-hash`. |
 

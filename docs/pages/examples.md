@@ -131,11 +131,14 @@ The first client that returns the sample is the only one used: MalSearch does no
 
 ## Use MalSearch without any account
 
-Two services need no API key: [SOREL-20M](clients/sorel20m.md) (Windows executables, by SHA256) and [theZoo](clients/thezoo.md). List them with an empty value in a separate configuration file:
+Five services need no API key: [InQuest](clients/inquest.md) (mostly documents and scripts), [Malware Museum](clients/malwaremuseum.md) (MS-DOS viruses), [SOREL-20M](clients/sorel20m.md) (Windows executables, by SHA256), [theZoo](clients/thezoo.md) and [VirusSign](clients/virussign.md) (by MD5). List them with an empty value in a separate configuration file:
 
 ```ini
 [API keys]
 sorel20m =
+inquest =
+virussign =
+malwaremuseum =
 thezoo =
 ```
 
@@ -143,7 +146,7 @@ thezoo =
 malsearch <sha256> -c nokey.conf -o samples
 ```
 
-SOREL-20M is tried first here. If it does not have the sample, theZoo is tried, whose first use downloads about 420 MB to build its index.
+The services are tried in this order, which leaves theZoo for the end, as its first use downloads about 420 MB to build its index.
 
 ## Share samples safely
 

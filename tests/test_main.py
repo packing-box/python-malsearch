@@ -90,8 +90,9 @@ class TestAddKey(TestCase):
         self.assertRaises(SystemExit, self._add_key, "virustotal")
 
     def test_shell_completion(self):
-        for line, expected in [("malsearch add-", ["add-key "]), ("malsearch add-key virus", ["virusshare", "virustotal"]),
-                               ("malsearch --select virus", ["virusshare", "virustotal"]),
+        for line, expected in [("malsearch add-", ["add-key "]),
+                               ("malsearch add-key virus", ["virusshare", "virussign", "virustotal"]),
+                               ("malsearch --select virus", ["virusshare", "virussign", "virustotal"]),
                                ("malsearch -m --format el", ["elf "]), ("malsearch add-key x", [])]:
             out = os.path.join(self.tmp, "completions")
             env = {'_ARGCOMPLETE': "1", '_ARGCOMPLETE_IFS': "\n", '_ARGCOMPLETE_STDOUT_FILENAME': out,

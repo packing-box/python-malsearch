@@ -1,4 +1,4 @@
-<p align="center"><img src="https://github.com/packing-box/python-malsearch/raw/main/docs/pages/img/logo.png"></p>
+<p align="center"><img src="https://github.com/packing-box/python-malsearch/raw/main/docs/pages/img/logo.png" width="152"></p>
 <h1 align="center">MalSearch <a href="https://twitter.com/intent/tweet?text=MalSearch%20-%20Search%20for%20samples%20from%20various%20malware%20databases.%0D%0APython%20library%20for%20getting%20samples%20from%20multiple%20malware databases.%0D%0Ahttps%3a%2f%2fgithub%2ecom%2fpacking-box%2fpython-malsearch%0D%0A&hashtags=python,programming,malware"><img src="https://img.shields.io/badge/Tweet--lightgrey?logo=twitter&style=social" alt="Tweet" height="20"/></a></h1>
 <h3 align="center">Search for samples from various malware databases.</h3>
 
@@ -46,7 +46,9 @@ It can also download recent samples, without knowing any hash, from the services
 |:----------------------------------------------------------------|:-----------------|:------------------------------------------|:----:|:-------------------------------------------------------|
 | [ANY.RUN](https://any.run/api-documentation/)                   | `anyrun`         | MD5, SHA1, SHA256                         |      | requires a TI Lookup license                           |
 | [AndroZoo](https://androzoo.uni.lu/api_doc)                     | `androzoo`       | SHA256                                    |      | Android apps only ; API key granted on request         |
+| [Contagio](https://contagiodump.blogspot.com)                   | `contagio`       | MD5, SHA1, SHA256                         | ✓    | needs the archives' password scheme (from the author)  |
 | [Hybrid Analysis](https://hybrid-analysis.com/docs/api/v2)      | `hybridanalysis` | SHA256                                    | ✓    | downloading requires a vetted account                  |
+| [InQuest](https://github.com/InQuest/malware-samples)           | `inquest`        | MD5, SHA1, SHA256                         | ✓    | no API key ; mostly documents and scripts              |
 | [Joe Sandbox](https://github.com/joesecurity/jbxapi)            | `joesandbox`     | MD5, SHA1, SHA256                         |      | downloading may require a Cloud Pro account            |
 | [Koodous](https://docs.koodous.com/api/apks.html)               | `koodous`        | SHA256                                    |      | Android apps only ; no downloads with the free plan    |
 | [Maldatabase](https://maldatabase.com/api-doc.html)             | `maldatabase`    |                                           | ✓    |                                                        |
@@ -54,6 +56,7 @@ It can also download recent samples, without knowing any hash, from the services
 | [MalShare](https://malshare.com/doc.php)                        | `malshare`       | MD5, SHA1, SHA256                         | ✓    |                                                        |
 | [Malware Bazaar](https://bazaar.abuse.ch/api)                   | `malwarebazaar`  | MD5, SHA1, SHA256                         | ✓    | at most 2000 downloads per day                         |
 | [Malware-Feed](https://github.com/MalwareSamples/Malware-Feed)  | `malwarefeed`    | SHA256                                    | ✓    | uses a GitHub token instead of an API key              |
+| [Malware Museum](https://archive.org/details/malwaremuseum)     | `malwaremuseum`  | MD5, SHA1, SHA256                         | ✓    | no API key ; MS-DOS viruses from the 1980s and 1990s   |
 | [MetaDefender](https://docs.opswat.com/mdcloud)                 | `metadefender`   | MD5, SHA1, SHA256                         | ✓    | downloads for malware exchange partners only           |
 | [PolySwarm](https://github.com/polyswarm/polyswarm-api)         | `polyswarm`      | MD5, SHA1, SHA256                         |      |                                                        |
 | [SOREL-20M](https://github.com/sophos/SOREL-20M)                | `sorel20m`       | SHA256                                    |      | no API key ; Windows PE only (static dataset, 2020)    |
@@ -62,7 +65,9 @@ It can also download recent samples, without knowing any hash, from the services
 | [UnpacMe](https://api.unpac.me)                                 | `unpacme`        | SHA256                                    | ✓    | paid plan ; monthly download limit ; supports `-u`     |
 | [URLhaus](https://urlhaus-api.abuse.ch)                         | `urlhaus`        | SHA256                                    | ✓    | same Auth-Key as the other abuse.ch services           |
 | [VirusShare](https://virusshare.com/apiv2_reference)            | `virusshare`     | MD5, SHA1, SHA224, SHA256, SHA384, SHA512 |      |                                                        |
+| [VirusSign](https://github.com/VirusSign/malware-samples)       | `virussign`      | MD5                                       | ✓    | no API key ; only its ~1000 samples on GitHub          |
 | [VirusTotal](https://docs.virustotal.com/reference/overview)    | `virustotal`     | MD5, SHA1, SHA256                         |      | downloading requires a premium API key ; supports `-u` |
+| [VXVault](http://vxvault.net)                                   | `vxvault`        | MD5                                       | ✓    | uses a username and password ; HTTP only               |
 
 A service is only asked for the hash types it supports. *Feed* means that the service publishes recent hashes, which `malsearch -m` uses. Each service has its own [documentation page](https://python-malsearch.readthedocs.io/en/latest/clients/index.html) with its requirements and limits.
 
@@ -70,9 +75,9 @@ A service is only asked for the hash types it supports. *Feed* means that the se
 
 ### Configuration
 
-MalSearch reads the API keys from an INI configuration file, by default `~/.malsearch.conf`. Each key is set in the `API keys` section under the client's name from the table above; only the clients listed there are used, except a client named with `--select`, which gets a warning if its key is missing. The clients are tried in the order of the file, so put first those with the highest limits. SOREL-20M and theZoo need no key: list them with an empty value (`sorel20m =`, `thezoo =`) to use them.
+MalSearch reads the API keys from an INI configuration file, by default `~/.malsearch.conf`. Each key is set in the `API keys` section under the client's name from the table above; only the clients listed there are used, except a client named with `--select`, which gets a warning if its key is missing. The clients are tried in the order of the file, so put first those with the highest limits. InQuest, Malware Museum, SOREL-20M, theZoo and VirusSign need no key: list them with an empty value (e.g. `thezoo =`) to use them.
 
-theZoo only publishes the hashes of its archives, not of the samples inside. On first use, MalSearch downloads every archive listed in theZoo's `maldb.db` (about 420 MB, which takes several minutes) and builds an index of the sample hashes in the user cache directory (`~/.cache/malsearch/thezoo.json` on Linux). Later runs only download the archives that changed.
+theZoo only publishes the hashes of its archives, not of the samples inside. On first use, MalSearch downloads every archive listed in theZoo's `maldb.db` (about 420 MB, which takes several minutes) and builds an index of the sample hashes in the user cache directory (`~/.cache/malsearch/thezoo.json` on Linux). Later runs only download the archives that changed. Contagio, Malware Museum and VirusSign are indexed in the same way, but in about a minute at most.
 
 Set a key with `malsearch add-key`, which creates the file if needed. It asks for the key without displaying it, so that it does not end up in your shell history. The client name can be completed with <kbd>Tab</kbd>, either at the prompt when you leave it out or in your shell once [completion is enabled](https://python-malsearch.readthedocs.io/en/latest/cli/malsearch.html#shell-completion):
 
@@ -88,7 +93,9 @@ You can also edit the file yourself. This example lists every service; leave out
 [API keys]
 androzoo = YOUR-KEY
 anyrun = YOUR-KEY
+contagio = YOUR-PASSWORD-SCHEME
 hybridanalysis = YOUR-KEY
+inquest = 
 joesandbox = YOUR-KEY
 koodous = YOUR-TOKEN
 maldatabase = YOUR-KEY
@@ -96,6 +103,7 @@ malpedia = YOUR-KEY
 malshare = YOUR-KEY
 malwarebazaar = YOUR-KEY
 malwarefeed = YOUR-GITHUB-TOKEN
+malwaremuseum = 
 metadefender = YOUR-KEY
 polyswarm = YOUR-KEY
 sorel20m = 
@@ -104,7 +112,9 @@ triage = YOUR-KEY
 unpacme = YOUR-KEY
 urlhaus = YOUR-KEY
 virusshare = YOUR-KEY
+virussign = 
 virustotal = YOUR-KEY
+vxvault = USERNAME:PASSWORD
 ```
 
 When a service hits its rate limit or rejects its API key, MalSearch disables that client for a while. It records this in a `Disabled` section of the same file, with an expiration date (`DD/MM/YYYY HH:MM:SS`), and re-enables the client automatically once that date has passed. You can also add an entry yourself to disable a client temporarily. An entry whose value is not a date disables the client until you remove it:

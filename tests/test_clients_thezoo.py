@@ -5,7 +5,6 @@ import io
 import json
 import os
 import sqlite3
-import sys
 from pyzipper import AESZipFile, WZ_AES, ZIP_DEFLATED
 from requests import Response
 from tempfile import TemporaryDirectory
@@ -244,10 +243,3 @@ class TestTheZoo(TestCase):
         content[i] ^= 0xff
         self.assertEqual(list(thezoo._members(bytes(content), "pwd")), [("folder/sample", b"MZ sample")])
 
-
-class TestCacheFile(TestCase):
-    def test_cache_file(self):
-        with mock.patch.dict(sys.modules, {'platformdirs': mock.Mock(user_cache_dir=lambda n: f"/cache/{n}")}):
-            self.assertEqual(thezoo._cache_file(), "/cache/malsearch/thezoo.json")
-        with mock.patch.dict(sys.modules, {'platformdirs': None}):
-            self.assertEqual(thezoo._cache_file(), os.path.expanduser("~/.cache/malsearch/thezoo.json"))

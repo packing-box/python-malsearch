@@ -44,7 +44,9 @@ MalSearch is a Python library and command-line tool that downloads malware sampl
 |:--|:--|:--|:--:|:--|
 | [AndroZoo](clients/androzoo.md) | `androzoo` | SHA256 | | Android apps only ; API key granted on request |
 | [ANY.RUN](clients/anyrun.md) | `anyrun` | MD5, SHA1, SHA256 | | requires a TI Lookup license |
+| [Contagio](clients/contagio.md) | `contagio` | MD5, SHA1, SHA256 | ✓ | needs the archives' password scheme (from the author) |
 | [Hybrid Analysis](clients/hybridanalysis.md) | `hybridanalysis` | SHA256 | ✓ | downloading requires a vetted account |
+| [InQuest](clients/inquest.md) | `inquest` | MD5, SHA1, SHA256 | ✓ | no API key ; mostly documents and scripts |
 | [Joe Sandbox](clients/joesandbox.md) | `joesandbox` | MD5, SHA1, SHA256 | | downloading may require a Cloud Pro account |
 | [Koodous](clients/koodous.md) | `koodous` | SHA256 | | Android apps only ; no downloads with the free plan |
 | [Maldatabase](clients/maldatabase.md) | `maldatabase` | | ✓ | hash feed only |
@@ -52,6 +54,7 @@ MalSearch is a Python library and command-line tool that downloads malware sampl
 | [MalShare](clients/malshare.md) | `malshare` | MD5, SHA1, SHA256 | ✓ | |
 | [Malware Bazaar](clients/malwarebazaar.md) | `malwarebazaar` | MD5, SHA1, SHA256 | ✓ | at most 2000 downloads per day |
 | [Malware-Feed](clients/malwarefeed.md) | `malwarefeed` | SHA256 | ✓ | uses a GitHub token instead of an API key |
+| [Malware Museum](clients/malwaremuseum.md) | `malwaremuseum` | MD5, SHA1, SHA256 | ✓ | no API key ; MS-DOS viruses from the 1980s and 1990s |
 | [MetaDefender](clients/metadefender.md) | `metadefender` | MD5, SHA1, SHA256 | ✓ | downloads for malware exchange partners only |
 | [PolySwarm](clients/polyswarm.md) | `polyswarm` | MD5, SHA1, SHA256 | | |
 | [SOREL-20M](clients/sorel20m.md) | `sorel20m` | SHA256 | | no API key ; Windows PE only (static dataset, 2020) |
@@ -60,7 +63,9 @@ MalSearch is a Python library and command-line tool that downloads malware sampl
 | [UnpacMe](clients/unpacme.md) | `unpacme` | SHA256 | ✓ | paid plan ; monthly download limit ; supports `-u` |
 | [URLhaus](clients/urlhaus.md) | `urlhaus` | SHA256 | ✓ | same Auth-Key as Malware Bazaar |
 | [VirusShare](clients/virusshare.md) | `virusshare` | MD5, SHA1, SHA224, SHA256, SHA384, SHA512 | | |
+| [VirusSign](clients/virussign.md) | `virussign` | MD5 | ✓ | no API key ; only its ~1000 samples on GitHub |
 | [VirusTotal](clients/virustotal.md) | `virustotal` | MD5, SHA1, SHA256 | | downloading requires a premium API key ; supports `-u` |
+| [VXVault](clients/vxvault.md) | `vxvault` | MD5 | ✓ | uses a username and password ; HTTP only |
 
 A service is only asked for the hash types it supports. Some services require a specific, sometimes paid, account to download samples: see each client's page.
 

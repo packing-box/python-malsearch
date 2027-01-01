@@ -58,7 +58,7 @@ malsearch add-key [CLIENT] [-c CONFIG]
 - Without `CLIENT`, the command lists the client names and asks for one, with completion on <kbd>Tab</kbd> (not on Windows).
 - The configuration file is created if needed, and its permissions are set to `600`. The key itself is stored unencrypted.
 - If the service already has a key, the command asks before replacing it. If MalSearch had temporarily disabled the client, the client is enabled again.
-- [SOREL-20M](../clients/sorel20m.md) and [theZoo](../clients/thezoo.md) need no key: the command only adds them to the file.
+- [InQuest](../clients/inquest.md), [Malware Museum](../clients/malwaremuseum.md), [SOREL-20M](../clients/sorel20m.md), [theZoo](../clients/thezoo.md) and [VirusSign](../clients/virussign.md) need no key: the command only adds them to the file.
 
 ## Shell completion
 

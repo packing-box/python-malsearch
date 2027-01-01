@@ -4,7 +4,7 @@ from os import cpu_count
 
 from .clients import *
 from .clients import __all__ as _clients
-from .clients.__common__ import _valid_format, _valid_hash, HashMismatchError
+from .clients.__common__ import _valid_format, _valid_hash, API, HashMismatchError
 
 
 __all__ = ["download_sample", "download_samples", "get_samples_feed"] + _clients
@@ -53,7 +53,7 @@ def _check_conf(method):
                                 logger.warning(f"{n} is disabled")
                                 continue
                     cls = _CLIENTS_MAP[n]
-                    if cls.__base__.__name__ == "API":
+                    if issubclass(cls, API):
                         kwargs['api_key'] = config['API keys'].get(n)
                     clients.append(cls(config=config, **kwargs))
                 if len(clients) == 0:
