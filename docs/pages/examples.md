@@ -1,10 +1,10 @@
 # Examples
 
-This page shows complete tasks, from the command line and from Python. It assumes that your API keys are set in `~/.malsearch.conf` (see [Configuration](configuration.md)). For the full list of options, see [`malsearch`](cli/malsearch.md) and the [Python API](api.md).
+This page shows complete tasks, from the command line and from Python. For the basics, see [Usage](usage.md). It assumes that your API keys are set in `~/.malsearch.conf` (see [Configuration](configuration.md)). For the full list of options, see [`malsearch`](cli/malsearch.md) and the [Python API](api.md).
 
 !!! warning "Live malware"
 
-    Most of these examples download **live malware**. Run them in an isolated environment, such as a dedicated virtual machine.
+    Most of these examples download **live malware**. Run them in an isolated environment, such as a dedicated virtual machine: see [Handling samples safely](safety.md).
 
 ## Download the samples of a threat report
 
@@ -115,7 +115,7 @@ with TemporaryDirectory() as tmp:
 print(f"{len(data)} bytes, starting with {data[:4]!r}")
 ```
 
-The API key comes from an environment variable here: a client used on its own needs no configuration file.
+The API key comes from an environment variable here, as a client used on its own needs no configuration file. Mind the [risks of environment variables](api.md#configuration-without-a-file).
 
 ## Compare a packed sample with its unpacked files
 

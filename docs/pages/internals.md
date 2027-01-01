@@ -1,5 +1,11 @@
 # How it works
 
+MalSearch is a thin layer on top of the services: it does not host any sample. It is made of:
+
+- **clients**, one Python class per service, which know how to authenticate, search for a hash, download and extract a sample;
+- **high-level functions** (`download_samples`, `get_samples_feed`, ...), which read the configuration, create the clients and try them in turn;
+- the **command line**, which calls these functions and adds a requests cache.
+
 ## Downloading a sample
 
 For each hash, MalSearch:
@@ -27,11 +33,30 @@ Several hashes are downloaded in parallel (3 threads per CPU by default).
 
 ## Filtering feeds by file format
 
-With `--format` (or `formats` in Python), MalSearch keeps the feed entries whose file format is among the given ones. Each service names file formats in its own way (`exe`, `application/x-dosexec`, `PE32 executable (GUI) Intel 80386`, ...), hence MalSearch uses normalized [file formats](api.md#file-formats) such as `pe`. When the service can filter its samples by file type (Malware Bazaar, MalShare), each format is mapped to the file types of its API, which are queried in turn. Otherwise, MalSearch maps the file type that the feed gives for each sample to a format. When the feed gives none, MalSearch determines it from the content of the samples it already downloads (theZoo, while indexing), or looks it up with another request per entry (MetaDefender's hash lookup), up to `max_lookups` entries per feed so as to spare the quotas. The services that can do none of these for the requested formats are skipped, and the entries whose format remains unknown are left out, with a warning.
+With `--format` (or `formats` in Python), MalSearch keeps the feed entries whose file format is among the given ones. Each service names file formats in its own way (`exe`, `application/x-dosexec`, `PE32 executable (GUI) Intel 80386`, ...), hence MalSearch uses normalized [file formats](feeds.md#file-formats) such as `pe`. When the service can filter its samples by file type (Malware Bazaar, MalShare), each format is mapped to the file types of its API, which are queried in turn. Otherwise, MalSearch maps the file type that the feed gives for each sample to a format. When the feed gives none, MalSearch determines it from the content of the samples it already downloads (theZoo, while indexing), or looks it up with another request per entry (MetaDefender's hash lookup), up to `max_lookups` entries per feed so as to spare the quotas. The services that can do none of these for the requested formats are skipped, and the entries whose format remains unknown are left out, with a warning.
 
 ## Taking a number of hashes from the feeds
 
 The feeds are read in the order of the `API keys` section of the [configuration file](configuration.md), and a hash published by several feeds is only taken once. With `-n` (or `n` in Python), MalSearch stops after this number of hashes, counted after the `--format` filter, and does not query the next feeds. The feeds have fixed time windows (e.g. the past hour for Malware Bazaar), so `-n` caps the number of hashes but cannot get more than the feeds publish.
+
+## Local indexes
+
+Most services have an API for searching a hash. Others are only collections of files, for which MalSearch builds an index that maps the hashes to the files:
+
+| Client | How the hashes are found | First use | Index |
+|:--|:--|:--|:--|
+| [theZoo](clients/thezoo.md) | downloads all the archives and hashes the samples | about 420 MB, several minutes | `thezoo.json` |
+| [Malware Museum](clients/malwaremuseum.md) | downloads the whole collection and hashes the samples | less than 1 MB, about a minute | `malwaremuseum.json` |
+| [Contagio](clients/contagio.md) | reads the names of the files inside the archives | about half a minute | `contagio.json` |
+| [VirusSign](clients/virussign.md) | reads the names of the files inside the archives | about half a minute | `virussign.json` |
+| [InQuest](clients/inquest.md), [Malware-Feed](clients/malwarefeed.md) | reads the names of the files of the GitHub repository | a few requests | in memory only |
+
+- The index files are stored in the user cache directory (`~/.cache/malsearch/` on Linux). On each run, MalSearch lists the archives again, and only indexes the new or changed ones.
+- If the service cannot be reached, the existing index is used, with a warning.
+- An archive that could not be read because of a network error is tried again on the next run.
+- To build an index again from scratch, delete its file.
+
+The names of the files in a ZIP archive are stored at its end. For Contagio and VirusSign, MalSearch therefore only downloads this part, with HTTP range requests, then only the part that holds the requested sample.
 
 ## Rate limits and disabled clients
 
@@ -40,7 +65,7 @@ MalSearch disables a client for a while when:
 - the service answers `429` (rate limit or quota reached): for the time given in its `Retry-After` header if any, 5 minutes otherwise;
 - the service rejects the API key (e.g. `401` or `403`, depending on the service): for 5 minutes.
 
-The client is disabled in memory, so that the downloads in progress stop using it, and in the `Disabled` section of the configuration file, so that the next runs skip it too until the expiration date. See [Configuration](configuration.md#disabled-clients).
+The client is disabled in memory, so that the downloads in progress stop using it, and in the `Disabled` section of the configuration file, so that the next runs skip it too until the expiration date. See [Configuration](configuration.md#disabled-clients). MalSearch does not wait for the client to be available again: the remaining hashes are searched on the other ones. Run the command again later to get the missing samples, as those already downloaded are skipped.
 
 Other errors only affect the current hash: a `404` means that the service does not know the sample, and a server error (`5xx`) or a network error makes MalSearch try the next client.
 

@@ -100,6 +100,10 @@ Use one file per purpose, for instance to separate a personal account from a pro
 malsearch -f hashes.txt -c ~/work/malsearch.conf -o samples
 ```
 
+### Without a file
+
+From Python, the keys can also come from a mounted secret or from environment variables: see [Configuration without a file](api.md#configuration-without-a-file). On your own machine, prefer the configuration file: environment variables leak more easily.
+
 ## Disabled clients
 
 When a service hits its rate limit or rejects its API key, MalSearch disables that client for a while. It records this in a `Disabled` section of the same file, with an expiration date (`DD/MM/YYYY HH:MM:SS`), and re-enables the client automatically once that date has passed:

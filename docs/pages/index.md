@@ -35,7 +35,7 @@ MalSearch is a Python library and command-line tool that downloads malware sampl
 ## When to use it
 
 - **You have hashes** from a report, a rule or a dataset, and you need the files. MalSearch asks each service in turn, so you do not have to know which one has them.
-- **You need recent samples**, for instance to build a dataset or to test a detection rule. MalSearch collects them from the feeds, by [file format](api.md#file-formats) if needed.
+- **You need recent samples**, for instance to build a dataset or to test a detection rule. MalSearch collects them from the feeds, by [file format](feeds.md#file-formats) if needed.
 - **You are writing a tool** that needs samples. The [Python API](api.md) handles the authentication, archives, rate limits and errors of each service.
 
 ## Supported services
@@ -72,13 +72,16 @@ A service is only asked for the hash types it supports. Some services require a 
 ## Where to go next
 
 - [Installation](installation.md) and [Configuration](configuration.md): install MalSearch and set up your API keys.
-- [Command line](cli/malsearch.md): download samples with the `malsearch` tool.
+- [Usage](usage.md): the usual tasks step by step, from the command line and from Python.
+- [Command line](cli/malsearch.md): all the options of the `malsearch` tool.
+- [Feeds and file formats](feeds.md): get recent samples, and what each feed covers.
 - [Examples](examples.md): complete tasks, such as downloading the samples of a report or collecting samples every day.
 - [Clients](clients/index.md): requirements and usage examples for each service.
 - [Python API](api.md): use MalSearch from your own code.
 - [How it works](internals.md): client selection, rate limits, caching and how samples are saved.
+- [Handling samples safely](safety.md): what MalSearch does and does not protect you from.
 - [Troubleshooting](troubleshooting.md): error messages and their solutions.
 
 !!! warning "Handle with care"
 
-    The downloaded files are **live malware**. MalSearch saves them readable and writable by their owner only (permissions `600`), never executable, but you should still only handle them in an isolated environment.
+    The downloaded files are **live malware**. MalSearch saves them readable and writable by their owner only (permissions `600`), never executable, but you should still only handle them in an isolated environment. See [Handling samples safely](safety.md).

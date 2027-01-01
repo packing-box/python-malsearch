@@ -14,9 +14,9 @@ MalSearch is a Python library and command-line tool that downloads malware sampl
 
 It can also download recent samples, without knowing any hash, from the services that publish a feed.
 
-> :warning: The downloaded files are **live malware**. They are never saved as executable, but only handle them in an isolated environment.
+> :warning: The downloaded files are **live malware**. They are never saved as executable, but only handle them in an isolated environment: see [Handling samples safely](https://python-malsearch.readthedocs.io/en/latest/safety.html).
 
-**[Documentation](https://python-malsearch.readthedocs.io/en/latest/)** : [Configuration](https://python-malsearch.readthedocs.io/en/latest/configuration.html) | [Command line](https://python-malsearch.readthedocs.io/en/latest/cli/malsearch.html) | [Examples](https://python-malsearch.readthedocs.io/en/latest/examples.html) | [Python API](https://python-malsearch.readthedocs.io/en/latest/api.html) | [Troubleshooting](https://python-malsearch.readthedocs.io/en/latest/troubleshooting.html)
+**[Documentation](https://python-malsearch.readthedocs.io/en/latest/)** : [Configuration](https://python-malsearch.readthedocs.io/en/latest/configuration.html) | [Usage](https://python-malsearch.readthedocs.io/en/latest/usage.html) | [Command line](https://python-malsearch.readthedocs.io/en/latest/cli/malsearch.html) | [Feeds](https://python-malsearch.readthedocs.io/en/latest/feeds.html) | [Examples](https://python-malsearch.readthedocs.io/en/latest/examples.html) | [Python API](https://python-malsearch.readthedocs.io/en/latest/api.html) | [How it works](https://python-malsearch.readthedocs.io/en/latest/internals.html) | [Troubleshooting](https://python-malsearch.readthedocs.io/en/latest/troubleshooting.html)
 
 ## :fast_forward: Quick start
 

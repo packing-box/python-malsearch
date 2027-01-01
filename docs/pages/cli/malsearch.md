@@ -13,7 +13,7 @@ malsearch [sample_hash ...] [-f FILE] [-m] [--format FORMAT ...] [--max-lookups 
 | `sample_hash` | hashes to download (MD5, SHA1, SHA224, SHA256, SHA384 or SHA512) |
 | `-f`, `--from-file FILE` | read hashes from a file (one per line) |
 | `-m`, `--from-malware-feed` | get hashes from the hash feeds of the services |
-| `--format FORMAT [FORMAT ...]` | only keep the feed entries of the given [file formats](../api.md#file-formats) (`pe`, `elf`, `macho`, `apk`, `dex`, `jar`, `msi`, `pdf`, `office`, `script`, `archive`, `html`, `lnk`); with `-m` only |
+| `--format FORMAT [FORMAT ...]` | only keep the feed entries of the given [file formats](../feeds.md#file-formats) (`pe`, `elf`, `macho`, `apk`, `dex`, `jar`, `msi`, `pdf`, `office`, `script`, `archive`, `html`, `lnk`); with `-m` only |
 | `--max-lookups N` | look up the file format of at most `N` entries per feed that does not give it ([MetaDefender](../clients/metadefender.md)), one request per entry; with `--format` only (default: `100`) |
 | `-n`, `--number N` | only take the first `N` distinct hashes from the feeds, after the `--format` filter; with `-m` only |
 | `-c`, `--config FILE` | INI [configuration file](../configuration.md) (default: `~/.malsearch.conf`) |
@@ -70,68 +70,34 @@ eval "$(register-python-argcomplete malsearch)"
 
 ```console
 $ malsearch add-key virus<Tab><Tab>
-virusshare  virustotal
+virusshare  virussign  virustotal
 ```
 
 `register-python-argcomplete` comes with [`argcomplete`](https://kislyuk.github.io/argcomplete/), which is installed with MalSearch. If you installed MalSearch with `pipx`, run `pipx install argcomplete` to get this command. Its documentation covers the other shells.
 
 ## Examples
 
-Download a sample to the current directory:
-
 ```sh
-malsearch 2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9
-```
+# download a sample to the "samples" folder, only asking Malware Bazaar and VirusTotal
+malsearch <sha256> -o samples --select malwarebazaar virustotal
 
-Download it to the `samples` folder, only querying Malware Bazaar and VirusTotal:
-
-```sh
-malsearch 2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9 -o samples --select malwarebazaar virustotal
-```
-
-Download every hash of a list (one per line), without the requests cache:
-
-```sh
+# download every hash of a list, without the requests cache
 malsearch -f hashes.txt -o samples --disable-cache
-```
 
-Download the latest samples published by the hash feeds of all the configured services:
+# download at most 10 recent Windows or Linux executables
+malsearch -m -n 10 -o samples --format pe elf
 
-```sh
-malsearch -m -o samples
-```
-
-`--select` and `--skip` apply to both the feeds and the downloads. For instance, this only takes the hashes of the MalShare feed and only downloads them from MalShare:
-
-```sh
+# take the hashes from the MalShare feed and download them from MalShare only
 malsearch -m -o samples --select malshare
-```
 
-Only download the Windows and Linux executables published by the feeds (the feeds that cannot be filtered on these formats are skipped):
+# download a packed sample and its unpacked files
+malsearch <sha256> -u -o samples --select virustotal
 
-```sh
-malsearch -m -o samples --format pe elf
-```
-
-Only download 10 samples from the feeds, taken in the order of the `API keys` section of the configuration file (fewer if the feeds publish fewer):
-
-```sh
-malsearch -m -n 10 -o samples
-```
-
-Download a packed sample and its unpacked files from VirusTotal:
-
-```sh
-malsearch 094fd325049b8a9cf6d3e5ef2a6d4cc6a567d7d49c35f8bb8dd9e3c6acf3d78d -u -o samples --select virustotal
-```
-
-Use another configuration file and show what happens:
-
-```sh
+# use another configuration file and show what happens
 malsearch -f hashes.txt -c ~/work/malsearch.conf -o samples -v
 ```
 
-See [Examples](../examples.md) for complete tasks, and each [client's page](../clients/index.md) for examples specific to a service.
+[Usage](../usage.md) explains these commands step by step, and [Examples](../examples.md) shows complete tasks.
 
 ## Output
 

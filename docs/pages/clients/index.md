@@ -29,7 +29,18 @@ Each service is handled by a client: a Python class of the `malsearch` package, 
 | [VirusTotal](virustotal.md) | `virustotal` | `VirusTotal` | MD5, SHA1, SHA256 | | ✓ |
 | [VXVault](vxvault.md) | `vxvault` | `VXVault` | MD5 | ✓ | |
 
-The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples. MalSearch also determines the file format of theZoo's samples from their content, and looks up that of MetaDefender's samples, one request per sample: see `--format` and [File formats](../api.md#file-formats).
+The feeds of Malware Bazaar and MalShare can be filtered by file format by the services themselves, and those of Hybrid Analysis, Maldatabase and URLhaus by MalSearch, as they give the file format of their samples. MalSearch also determines the file format of theZoo's samples from their content, and looks up that of MetaDefender's samples, one request per sample: see [Feeds and file formats](../feeds.md).
+
+## Choosing services
+
+- **To start quickly**, [Malware Bazaar](malwarebazaar.md) and [URLhaus](urlhaus.md) share the same free key, and both have a feed of recent samples.
+- **Without any account**, use [InQuest](inquest.md), [Malware Museum](malwaremuseum.md), [SOREL-20M](sorel20m.md), [theZoo](thezoo.md) and [VirusSign](virussign.md). They are static collections, without recent samples.
+- **For Android**, use [AndroZoo](androzoo.md) and [Koodous](koodous.md), which only hold Android apps.
+- **For a hash other than SHA256**, check the "Download by" column above. [VirusShare](virusshare.md) accepts the most types.
+- **For unpacked files**, use [UnpacMe](unpacme.md) and [VirusTotal](virustotal.md).
+- **Check that your account can download samples.** Some services only allow it with a paid plan or on request, even though their key works for other purposes: see the "Requirements" section of each page.
+
+Then put the services in the [right order](../configuration.md#choosing-the-order): first those with the highest limits, last those with a quota to spare.
 
 ## About the examples
 

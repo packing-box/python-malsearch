@@ -10,8 +10,9 @@ nav:
   - Home: index.md
   - Installation: installation.md
   - Configuration: configuration.md
-  - Command-line tool:
-      - malsearch: cli/malsearch.md
+  - Usage: usage.md
+  - Command-line tool: cli/malsearch.md
+  - Feeds and file formats: feeds.md
   - Examples: examples.md
   - Clients:
       - Overview: clients/index.md
@@ -41,6 +42,7 @@ nav:
       - VXVault: clients/vxvault.md
   - Python API: api.md
   - How it works: internals.md
+  - Handling samples safely: safety.md
   - Troubleshooting: troubleshooting.md
   - Contributing: contributing.md
 extra:
@@ -73,7 +75,6 @@ theme:
         name: Switch to light mode
   features:
     - content.code.copy
-    - navigation.sections
     - navigation.top
     - toc.follow
 use_directory_urls: false

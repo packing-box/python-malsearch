@@ -11,7 +11,7 @@ MalSearch can be used in two ways from Python: through high-level functions that
 
 Unlike the command line, the Python API does not create the output directory, so make sure it exists first. Otherwise, the samples are not saved: MalSearch logs the error but does not raise it.
 
-See [Examples](examples.md) for complete scripts.
+For a first contact, see [Usage](usage.md); for complete scripts, see [Examples](examples.md).
 
 ## High-level functions
 
@@ -80,7 +80,7 @@ hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe"], n=10)
 
 | Argument | Description |
 |:--|:--|
-| `config` | path to the [configuration file](configuration.md) (**required**: without it, MalSearch logs an error and returns `None`, including for `get_samples_feed`; if the file does not exist, a `ValueError` is raised) |
+| `config` | path to the [configuration file](configuration.md), as a string (not a `pathlib.Path`), or a `ConfigParser` object (see [below](#configuration-without-a-file)). **Required**: see [Invalid arguments](#invalid-arguments) |
 | `output_dir` | output directory (default: current directory) |
 | `select` | list of the names of the clients to use (default: all the configured ones) |
 | `skip` | list of the names of the clients not to use |
@@ -90,9 +90,63 @@ hashes = list(get_samples_feed(config="~/.malsearch.conf", formats=["pe"], n=10)
 | `max_workers` | number of parallel downloads, for `download_samples` only (default: 3 times the number of CPUs) |
 | `formats` | list of [file formats](#file-formats) to keep from the feeds, for `get_samples_feed` only (default: all) |
 | `n` | maximum number of distinct hashes to take from the feeds, after the `formats` filter, for `get_samples_feed` only (default: all) |
-| `max_lookups` | maximum number of entries per feed whose file format is looked up with another request to the service (see [File formats](#file-formats)), for `get_samples_feed` only, with `formats` (default: `100`) |
+| `max_lookups` | maximum number of entries per feed whose file format is looked up with another request to the service (see [How feeds are filtered](feeds.md#how-feeds-are-filtered)), for `get_samples_feed` only, with `formats` (default: `100`) |
 
 The other keyword arguments are passed to the clients (see below).
+
+### Invalid arguments
+
+The high-level functions never raise an error because of a service, nor because a sample is not found. They only do so for invalid arguments:
+
+| Case | Result |
+|:--|:--|
+| no `config` | an error is logged and `None` is returned, including by `get_samples_feed`, which then cannot be iterated over |
+| the configuration file does not exist or is invalid | `ValueError` |
+| no `API keys` section | `KeyError` |
+| unknown format, or `n` lower than 1 | `ValueError`, when the iteration over `get_samples_feed` starts |
+| invalid hash | no error: it is reported as not found |
+
+### Configuration without a file
+
+`config` can be a `ConfigParser` object with an `API keys` section, so the keys can come from somewhere else than `~/.malsearch.conf`.
+
+In a container, prefer a secret mounted as a file, in the format of the [configuration file](configuration.md):
+
+```python
+from configparser import ConfigParser
+from malsearch import download_samples
+
+config = ConfigParser()
+config.read("/run/secrets/malsearch.conf")   # only read, never written by MalSearch
+```
+
+Where only environment variables are available, such as in many CI services:
+
+```python
+import os
+from configparser import ConfigParser
+from malsearch import download_samples
+
+config = ConfigParser(interpolation=None)   # so that a key can contain a "%"
+config["API keys"] = {"malwarebazaar": os.environ["MALWAREBAZAAR_KEY"], "inquest": ""}
+
+os.makedirs("samples", exist_ok=True)
+download_samples("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04dc71c99bf9",
+                 config=config, output_dir="samples")
+```
+
+!!! warning "Environment variables leak more easily than a file"
+
+    A configuration file with permissions `600` is the safer choice on your own machine. Environment variables are:
+
+    - passed on to every program that yours starts;
+    - often included in crash reports, debug output and CI logs;
+    - visible in the settings of a container (e.g. with `docker inspect`) when they are set there;
+    - readable by root and by the other processes of the same user, like the file.
+
+    If you use them, let the secret store of your CI service or a secret manager set them. Do not type `export MALWAREBAZAAR_KEY=...` in a shell, which may save the key in its history, and do not put keys in a `Dockerfile` or in a versioned `.env` file. Do not run samples in the same environment either.
+
+In both cases, MalSearch does not write the configuration to disk: a client that reaches its rate limit is only disabled until the end of the program.
 
 ## Clients
 
@@ -135,6 +189,8 @@ client.get_file_by_hash("2037f9b7dd268eef7d2e950b27c6cf80e3ba692d262c785ab67b04d
 - `HashNotFoundError` if the service does not know the sample;
 - `HashMismatchError` if the downloaded content does not match the hash (nothing is saved then), unless `check_hash=False`;
 - `ServiceUnavailable` if the service cannot be reached, answers with a server error, has no API key, or is disabled (rate limit or rejected key).
+
+`get_malware_feed` raises `ServiceUnavailable` in the same cases.
 
 ```python
 from malsearch import VirusTotal
@@ -190,45 +246,4 @@ install_cache("malsearch", use_cache_dir=True, expire_after=86400, allowable_cod
 
 ## File formats
 
-`formats` takes a list of the following normalized file formats, which MalSearch maps to the way each service names them (file types, extensions, MIME types or libmagic descriptions):
-
-| Format | Samples |
-|:--|:--|
-| `pe` | Windows executables and libraries (EXE, DLL, SYS, SCR, ...) |
-| `elf` | Linux and Unix executables and shared libraries |
-| `macho` | macOS executables and libraries |
-| `apk` | Android packages |
-| `dex` | Dalvik executables |
-| `jar` | Java archives and classes |
-| `msi` | Windows Installer packages |
-| `pdf` | PDF documents |
-| `office` | Office documents (DOC, DOCX, XLS, XLSX, PPT, PPTX, RTF, OneNote) |
-| `script` | scripts (JavaScript, VBScript, PowerShell, batch, shell, HTA, Python, ...) |
-| `archive` | archives and disk images (ZIP, RAR, 7z, GZIP, TAR, CAB, ISO, ...) |
-| `html` | HTML pages |
-| `lnk` | Windows shortcuts |
-
-A feed can be filtered in two ways:
-
-- **by the service**, which then only returns samples of the requested file types, without downloading them. Each format is mapped to the file types of the service's API, with one request per file type:
-
-    | Service | Query | File types per format |
-    |:--|:--|:--|
-    | [Malware Bazaar](clients/malwarebazaar.md) | `get_file_type` (latest samples, 100 per file type by default, `n` if set, at most 1000) | `pe`: `exe`, `dll`; `elf`: `elf`; `macho`: `macho`; `apk`: `apk`; `dex`: `dex`; `jar`: `jar`; `msi`: `msi`; `pdf`: `pdf`; `office`: `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `rtf`, `one`; `script`: `js`, `vbs`, `ps1`, `bat`, `sh`, `hta`; `archive`: `zip`, `rar`, `7z`, `gz`, `iso`, `lzh`; `html`: `html`; `lnk`: `lnk` |
-    | [MalShare](clients/malshare.md) | `type` (past 24 hours) | `pe`: `PE32`, `PE32+`; `elf`: `ELF`; `pdf`: `PDF`; `archive`: `Zip`; `html`: `HTML` |
-
-    Malware Bazaar's results of all the file types are merged, from the most recent sample.
-
-- **by MalSearch**, from the file format of each sample, either given by the feed or determined by MalSearch:
-
-    | Service | Source of the file format |
-    |:--|:--|
-    | [Hybrid Analysis](clients/hybridanalysis.md), [Maldatabase](clients/maldatabase.md), [URLhaus](clients/urlhaus.md) | the file type that the feed gives for each sample |
-    | [theZoo](clients/thezoo.md) | the content of each sample (its magic bytes), read while indexing theZoo's archives, hence at no extra cost |
-    | [MetaDefender](clients/metadefender.md) | a hash lookup (`hash/{sha256}`) for each sample, as the feed does not give the file type; each lookup is one request, counted against the lookup limit of the API key, hence at most `max_lookups` lookups per run (`--max-lookups` on the command line, 100 by default) |
-
-    The entries whose file format remains unknown (e.g. beyond `max_lookups`, or not recognized from the magic bytes, such as MSI packages) are left out, with a warning.
-
-The file format of a sample cannot be obtained from the HTTP headers of the download links (e.g. with a `HEAD` request): the services serve samples as `application/octet-stream` or in ZIP archives, under their hashes, without any extension that would reveal it.
-
-When `formats` is set, `get_samples_feed` skips the clients that can filter on none of the requested formats (e.g. MalShare for `apk`), with a warning, and without querying them.
+The values accepted by `formats` (`pe`, `elf`, `office`, ...) are listed in [Feeds and file formats](feeds.md#file-formats), along with the feeds that can be filtered.

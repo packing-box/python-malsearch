@@ -58,10 +58,11 @@ To fix a key, run [`malsearch add-key <client>`](cli/malsearch.md#adding-an-api-
 | `seems to be currently unavailable (...)` | The service failed, has no API key or is disabled. The reason is in brackets. |
 | `served content that does not match <hash>` | The downloaded file is not the requested sample, so it was not saved. To save it anyway, use `--no-check-hash`. |
 
-## A feed returns nothing, or too few hashes
+## A feed returns nothing, or an unexpected number of hashes
 
-- **`skipped (its feed cannot be filtered on ...)`**: this service cannot tell the [file formats](api.md#file-formats) given with `--format`. Remove the option or choose another service.
+- **`skipped (its feed cannot be filtered on ...)`**: this service cannot tell the [file formats](feeds.md#file-formats) given with `--format`. Remove the option or choose another service.
 - **`left out N feed entries without file format`**: their format is unknown. If the message mentions a limit on lookups, raise it with `--max-lookups`.
+- **Many more hashes than expected**: some feeds list a [whole collection](feeds.md#available-feeds). Limit the number of hashes with `-n`, or leave these services out with `--skip`.
 - **Fewer hashes than `-n`**: most feeds only cover a fixed period, such as the past hour for Malware Bazaar. Add more services, or try again later.
 
 ## The samples are not where I expect them
