@@ -435,6 +435,9 @@ class TestAPI(TestCase):
         for headers, seconds in [({'Retry-After': "60"}, 60), ({}, 300), ({'Retry-After': "soon"}, 300)]:
             API._disabled.clear()
             r = _response(b"", 429, "Too Many Requests", headers)
+            with open(self.conf.path, 'w') as f:
+                self.conf.write(f)
+            os.chmod(self.conf.path, 0o644)
             before = dt.datetime.now()
             with mock.patch("requests.get", return_value=r), self.assertLogs("malsearch", "WARNING") as logs:
                 self.assertRaises(ServiceUnavailable, self._client().get_file_by_hash, HASH)
@@ -446,6 +449,9 @@ class TestAPI(TestCase):
             c = ConfigParser()
             c.read(self.conf.path)
             self.assertEqual(c['Disabled']['dummyapi'], f"{until:%d/%m/%Y %H:%M:%S}")
+            # which holds the API keys, hence made private
+            if sys.platform != "win32":
+                self.assertEqual(os.stat(self.conf.path).st_mode & 0o777, 0o600)
         # a client-specific backoff applies when the service does not tell
         API._disabled.clear()
         c = self._client()

@@ -75,7 +75,7 @@ vxvault = USERNAME:PASSWORD
 
 !!! warning "Comments are not preserved"
 
-    MalSearch rewrites this file when it disables or re-enables a client, and when you use `malsearch add-key`. Your settings are kept, but comments are lost.
+    MalSearch rewrites this file when it disables or re-enables a client, and when you use `malsearch add-key`. Your settings are kept, but comments are lost. It also sets the permissions of the file to `600`.
 
 ### Choosing the order
 

@@ -183,6 +183,17 @@ def _valid_hash(hash, *types):
     return hash.lower()
 
 
+def _write_config(config):
+    """ Write the configuration file, only readable and writable by its owner as it holds the API keys.
+    
+    :param config: ConfigParser instance, with the path of the configuration file as its attribute "path"
+    """
+    import os
+    with open(config.path, 'w', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        os.chmod(config.path, 0o600)  # also applies to an existing file, before writing the keys
+        config.write(f)
+
+
 def hashtype(*types):
     def _wrapper(f):
         from functools import wraps
@@ -410,8 +421,7 @@ class API(_Base):
                 if not self._config.has_section("Disabled"):
                     self._config.add_section("Disabled")
                 self._config['Disabled'][self.name] = dt.datetime.strftime(until, "%d/%m/%Y %H:%M:%S")
-                with open(self._config.path, 'w') as f:
-                    self._config.write(f)
+                _write_config(self._config)
         if first:
             logger.warning(f"{self.name} {reason} and was disabled until {until:%d/%m/%Y %H:%M:%S}{hint}")
         raise ServiceUnavailable(self.__class__.__name__, reason)

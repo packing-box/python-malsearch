@@ -4,7 +4,7 @@ from os import cpu_count
 
 from .clients import *
 from .clients import __all__ as _clients
-from .clients.__common__ import _valid_format, _valid_hash, API, HashMismatchError
+from .clients.__common__ import _valid_format, _valid_hash, _write_config, API, HashMismatchError
 
 
 __all__ = ["download_sample", "download_samples", "get_samples_feed"] + _clients
@@ -44,8 +44,7 @@ def _check_conf(method):
                                     from contextlib import nullcontext
                                     with kwargs.get('lock') or nullcontext():
                                         config['Disabled'].pop(n)
-                                        with open(config.path, 'w') as cfg:
-                                            config.write(cfg)
+                                        _write_config(config)
                                 else:
                                     logger.warning(f"{n} is disabled until {t}")
                                     continue
@@ -87,7 +86,6 @@ def _set_api_key(config, name, key):
     :param key:    API key (empty for the clients that do not need one)
     """
     import datetime as dt
-    import os
     if not config.has_section("API keys"):
         config.add_section("API keys")
     config['API keys'][name] = key.replace("%", "%%")  # "%" is special for ConfigParser
@@ -97,9 +95,7 @@ def _set_api_key(config, name, key):
         config.remove_option("Disabled", name)
     except ValueError:
         pass
-    with open(config.path, 'w', opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
-        os.chmod(config.path, 0o600)  # also applies to an existing file, before writing the key
-        config.write(f)
+    _write_config(config)
 
 
 def _valid_number(n):

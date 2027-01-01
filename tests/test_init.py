@@ -150,6 +150,7 @@ class TestInit(TestCase):
         future = f"{dt.datetime.now() + dt.timedelta(hours=1):%d/%m/%Y %H:%M:%S}"
         self._write(f"[API keys]\nmalshare = key\nmalwarebazaar = key\nvirusshare = key\n"
                     f"[Disabled]\nmalshare = {past}\nmalwarebazaar = {future}\nvirusshare = until I say so\n")
+        os.chmod(self.conf, 0o644)
         with mock.patch.object(MalShare, "get_file_by_hash") as ms, \
              mock.patch.object(MalwareBazaar, "get_file_by_hash") as mb, \
              mock.patch.object(VirusShare, "get_file_by_hash") as vs, self.assertLogs("malsearch", "WARNING") as logs:
@@ -157,6 +158,8 @@ class TestInit(TestCase):
         # expired: re-enabled and removed from the configuration file
         self.assertEqual((ms.call_count, mb.call_count, vs.call_count), (1, 0, 0))
         self.assertEqual(list(self._read()['Disabled']), ["malwarebazaar", "virusshare"])
+        if sys.platform != "win32":
+            self.assertEqual(os.stat(self.conf).st_mode & 0o777, 0o600)
         self.assertIn(f"WARNING:malsearch:malwarebazaar is disabled until {future}", logs.output)
         self.assertIn("WARNING:malsearch:virusshare is disabled", logs.output)
 
